@@ -4,7 +4,7 @@
    Security notes (Claude P0 pass):
    - All DB/user data is rendered via textContent / DOM nodes, never innerHTML.
    - External URLs are allow-listed to http/https and opened with rel="noopener noreferrer".
-   - Auth UI state is driven solely by supabase.auth.onAuthStateChange. */
+   - Auth UI state is driven solely by sb.auth.onAuthStateChange. */
 
 const cfg = window.RADAR_CONFIG || {};
 const configured = Boolean(
@@ -14,7 +14,7 @@ const configured = Boolean(
   window.supabase &&
   typeof window.supabase.createClient === "function"
 );
-const supabase = configured ? window.supabase.createClient(cfg.supabaseUrl, cfg.supabaseAnonKey) : null;
+const sb = configured ? window.supabase.createClient(cfg.supabaseUrl, cfg.supabaseAnonKey) : null;
 
 const $ = (id) => document.getElementById(id);
 const RESEND_COOLDOWN_SECONDS = 60;
@@ -89,7 +89,7 @@ function errorState(title, body, onRetry) {
 async function loadScholarships() {
   const msg = $("loadMsg");
   const cards = $("cards");
-  if (!supabase) {
+  if (!sb) {
     msg.textContent = "ضع مفتاح Supabase العام (anon/publishable) في config.js لتشغيل البيانات.";
     cards.replaceChildren(emptyState("البيانات غير مفعّلة بعد", "إعداد الاتصال لم يكتمل في هذه النسخة."));
     return;
@@ -103,8 +103,8 @@ async function loadScholarships() {
   }
   try {
     const [s, c] = await Promise.all([
-      supabase.from("public_scholarships").select("*").order("name"),
-      supabase.from("public_cycles").select("*").order("closes_on"),
+      sb.from("public_scholarships").select("*").order("name"),
+      sb.from("public_cycles").select("*").order("closes_on"),
     ]);
     if (s.error || c.error) throw s.error || c.error;
     cyclesByScholarship = new Map();
@@ -250,7 +250,7 @@ async function addPipeline(cycleId, button) {
     button.textContent = "جارٍ الإضافة…";
   }
   try {
-    const { error } = await supabase.rpc("add_pipeline_entry", { p_cycle_id: cycleId, p_stage: "interested" });
+    const { error } = await sb.rpc("add_pipeline_entry", { p_cycle_id: cycleId, p_stage: "interested" });
     if (error) throw error;
     $("pipelineMsg").textContent = "أُضيفت المنحة إلى قائمتك.";
     await loadPipeline();
@@ -274,7 +274,7 @@ function clearPipeline(message) {
 }
 
 async function loadPipeline() {
-  if (!supabase || !user) {
+  if (!sb || !user) {
     clearPipeline("سجّل الدخول لعرض المنح التي تتابعها.");
     return;
   }
@@ -284,7 +284,7 @@ async function loadPipeline() {
   cards.setAttribute("aria-busy", "true");
   $("pipelineMsg").textContent = "جارٍ تحميل قائمتك…";
   try {
-    const { data, error } = await supabase
+    const { data, error } = await sb
       .from("pipeline")
       .select("cycle_id,stage,next_step,next_due,updated_at")
       .order("updated_at", { ascending: false });
@@ -388,7 +388,7 @@ function setAuthBusy(busy) {
 async function handleAuthSubmit(event) {
   event.preventDefault();
   if (authBusy) return;
-  if (!supabase) {
+  if (!sb) {
     setAuthMessage("الإعدادات غير مكتملة بعد.");
     return;
   }
@@ -399,7 +399,7 @@ async function handleAuthSubmit(event) {
   setAuthMessage(mode === "signup" ? "جارٍ إنشاء الحساب…" : "جارٍ تسجيل الدخول…");
   try {
     if (mode === "signup") {
-      const { data, error } = await supabase.auth.signUp({
+      const { data, error } = await sb.auth.signUp({
         email,
         password,
         options: { emailRedirectTo: redirectUrl() },
@@ -412,7 +412,7 @@ async function handleAuthSubmit(event) {
         setAuthMessage("تم إنشاء الحساب وتسجيل الدخول.");
       }
     } else {
-      const { error } = await supabase.auth.signInWithPassword({ email, password });
+      const { error } = await sb.auth.signInWithPassword({ email, password });
       if (error) throw error;
       setAuthMessage("تم تسجيل الدخول.");
     }
@@ -438,11 +438,11 @@ async function handleAuthSubmit(event) {
 }
 
 async function handleResendConfirmation() {
-  if (!supabase || !pendingConfirmationEmail || Date.now() < resendCooldownUntil) return;
+  if (!sb || !pendingConfirmationEmail || Date.now() < resendCooldownUntil) return;
   const button = $("resendConfirmation");
   button.disabled = true;
   try {
-    const { error } = await supabase.auth.resend({
+    const { error } = await sb.auth.resend({
       type: "signup",
       email: pendingConfirmationEmail,
       options: { emailRedirectTo: redirectUrl() },
@@ -459,7 +459,7 @@ async function handleResendConfirmation() {
 
 async function handleForgotPassword() {
   if (authBusy) return;
-  if (!supabase) {
+  if (!sb) {
     setAuthMessage("الإعدادات غير مكتملة بعد.");
     return;
   }
@@ -471,7 +471,7 @@ async function handleForgotPassword() {
   }
   setAuthBusy(true);
   try {
-    const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo: redirectUrl() });
+    const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: redirectUrl() });
     if (error) throw error;
     setAuthMessage("إذا كان هذا البريد مسجلًا، فستصلك رسالة لاستعادة كلمة السر. افتح الرابط فيها لتعيين كلمة سر جديدة.");
   } catch (error) {
@@ -484,7 +484,7 @@ async function handleForgotPassword() {
 
 async function handleResetSubmit(event) {
   event.preventDefault();
-  if (resetBusy || !supabase) return;
+  if (resetBusy || !sb) return;
   const password = $("newPassword").value;
   const confirmation = $("confirmPassword").value;
   if (password.length < 8) {
@@ -498,7 +498,7 @@ async function handleResetSubmit(event) {
   resetBusy = true;
   for (const button of $("resetForm").querySelectorAll("button")) button.disabled = true;
   try {
-    const { error } = await supabase.auth.updateUser({ password });
+    const { error } = await sb.auth.updateUser({ password });
     if (error) throw error;
     $("resetForm").classList.add("hidden");
     setAuthMessage("تم تعيين كلمة السر الجديدة. يمكنك الآن متابعة المنح.");
@@ -515,11 +515,11 @@ async function handleResetSubmit(event) {
 }
 
 async function handleLogout() {
-  if (logoutBusy || !supabase) return;
+  if (logoutBusy || !sb) return;
   logoutBusy = true;
   $("logout").disabled = true;
   try {
-    const { error } = await supabase.auth.signOut();
+    const { error } = await sb.auth.signOut();
     if (error) throw error;
     setAuthMessage("تم تسجيل الخروج.");
   } catch (error) {
@@ -576,13 +576,13 @@ function init() {
   wireEvents();
   renderAuth();
   loadScholarships();
-  if (!supabase) {
+  if (!sb) {
     setAuthMessage("الإعدادات غير مكتملة بعد.");
     clearPipeline("سجّل الدخول لعرض المنح التي تتابعها.");
     return;
   }
   // Single source of truth for auth state (fires INITIAL_SESSION on load).
-  supabase.auth.onAuthStateChange((event, session) => {
+  sb.auth.onAuthStateChange((event, session) => {
     user = session?.user || null;
     if (event === "PASSWORD_RECOVERY") {
       $("resetForm").classList.remove("hidden");
