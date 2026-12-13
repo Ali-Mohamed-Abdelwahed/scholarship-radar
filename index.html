@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="رادار المنح: تنظيم المنح الموثقة بالمصدر الرسمي ومتابعة خطوات التقديم للطلاب في مصر. نسخة تجريبية محدودة.">
+<meta name="theme-color" content="#102C27">
+<title>رادار المنح | اعرف فرصتك وتابع خطواتك</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='28' fill='%23102C27'/%3E%3Ccircle cx='32' cy='32' r='20' fill='none' stroke='%23DCE8E1' stroke-width='3'/%3E%3Ccircle cx='32' cy='32' r='11' fill='none' stroke='%23C5A46D' stroke-width='3'/%3E%3Ccircle cx='42' cy='22' r='4' fill='%23C5A46D'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0"></script>
+<script src="config.js"></script>
+</head>
+<body>
+<a class="skip" href="#main">تخطَّ إلى المحتوى</a>
+<div class="ambient" aria-hidden="true"><span></span><span></span><span></span></div>
+
+<header class="topbar">
+  <a class="brand" href="#top" aria-label="رادار المنح — الرئيسية">
+    <span class="brand-mark" aria-hidden="true"><i></i></span>
+    <span>رادار المنح<small>Scholarship Radar</small></span>
+  </a>
+  <nav aria-label="التنقل الرئيسي">
+    <a href="#scholarships">المنح</a>
+    <a href="#how">كيف يعمل؟</a>
+    <a href="#pipeline">قائمتي</a>
+    <a href="terms.html">الشروط</a>
+    <a href="privacy.html">الخصوصية</a>
+  </nav>
+  <div id="authBox" class="auth-chip" aria-live="polite"></div>
+</header>
+
+<main id="main">
+  <section class="hero" id="top">
+    <div class="hero-copy">
+      <p class="badge"><span class="pulse" aria-hidden="true"></span> نسخة تجريبية محدودة · حتى 50 مستخدمًا</p>
+      <h1>الوضوح هو <em>ميزتك</em>.<br>اعرف المنحة، مصدرها،<br>وموعدها — في مكان واحد.</h1>
+      <p class="lead">رادار المنح ينظّم لك المنح الموثقة بالمصدر الرسمي وتاريخ آخر تحقق، ويحوّل كل منحة تتابعها إلى خطوات واضحة حتى يوم التقديم.</p>
+      <form class="hero-search" id="heroSearch" role="search">
+        <label class="sr-only" for="searchInput">ابحث عن منحة</label>
+        <input id="searchInput" type="search" placeholder="ابحث باسم المنحة أو الدولة أو التخصص…" autocomplete="off">
+        <button class="btn btn-gold" type="submit">ابحث</button>
+      </form>
+      <div class="chips" aria-label="فلاتر سريعة">
+        <button type="button" class="chip is-active" data-filter="">الكل</button>
+        <button type="button" class="chip" data-filter="ماجستير">ماجستير</button>
+        <button type="button" class="chip" data-filter="دكتوراه">دكتوراه</button>
+        <button type="button" class="chip" data-filter="__closing">قريب الإغلاق</button>
+        <button type="button" class="chip" data-filter="__confirmed">موعد مؤكد</button>
+      </div>
+      <div class="hero-cta">
+        <a class="btn btn-gold" href="#scholarships">استكشف المنح</a>
+        <a class="btn btn-ghost" href="#authSection">أنشئ حسابك مجانًا</a>
+      </div>
+      <ul class="trust" aria-label="مبادئ النسخة التجريبية">
+        <li>مصدر رسمي لكل منحة</li>
+        <li>تاريخ آخر تحقق ظاهر</li>
+        <li>من دون دفع أو مستندات حساسة</li>
+      </ul>
+      <p class="fineprint">المعلومات إرشادية ولا تغني عن صفحة المنحة الرسمية، ولا نعد بالقبول.</p>
+    </div>
+    <div class="radar" aria-hidden="true">
+      <div class="radar-rings"></div>
+      <div class="radar-sweep"></div>
+      <span class="blip b1"></span><span class="blip b2"></span><span class="blip b3"></span>
+      <div class="radar-core">◎</div>
+      <div class="radar-card rc1"><strong>موعد مؤكد</strong><small>من المصدر الرسمي</small></div>
+      <div class="radar-card rc2"><strong>خطوتك التالية</strong><small>في قائمتك الشخصية</small></div>
+    </div>
+  </section>
+
+  <section class="trust-strip" aria-label="مؤشرات الثقة">
+    <div><strong>مصدر رسمي</strong><span>رابط الجهة المانحة في كل بطاقة</span></div>
+    <div><strong>تاريخ آخر تحقق</strong><span>ظاهر بجانب كل موعد</span></div>
+    <div><strong>مؤكد أم متوقع؟</strong><span>نفرّق بينهما بوضوح، بلا تجميل</span></div>
+    <div><strong>بلا وعود</strong><span>لا نعد بالقبول ولا نطلب دفعًا في التجربة</span></div>
+  </section>
+
+  <section id="how" class="how" aria-labelledby="how-title">
+    <p class="eyebrow">كيف يعمل الرادار؟</p>
+    <h2 id="how-title">ثلاث خطوات من الاكتشاف إلى التقديم</h2>
+    <ol class="steps">
+      <li><span class="step-num">1</span><h3>اكتشف</h3><p>تصفّح منحًا موثقة بالمصدر الرسمي، مع التغطية والموعد وحالة التأكد.</p></li>
+      <li><span class="step-num">2</span><h3>تابع</h3><p>أضف المنحة إلى قائمتك الخاصة، منفصلة تمامًا عن قوائم باقي المستخدمين.</p></li>
+      <li><span class="step-num">3</span><h3>جهّز</h3><p>تابع مرحلتك وخطوتك التالية وموعدها حتى تُكمل التقديم في وقته.</p></li>
+    </ol>
+  </section>
+
+  <section id="authSection" class="auth-wrap" aria-labelledby="auth-title">
+    <div class="auth-side">
+      <p class="eyebrow">حسابك الشخصي</p>
+      <h2 id="auth-title">قائمتك وحدك تراها.</h2>
+      <p>كل مستخدم له حسابه وقائمته الخاصة. التسجيل بالبريد الإلكتروني مع رسالة تأكيد، ولا نطلب في النسخة التجريبية أي مستندات حساسة أو بيانات دفع.</p>
+      <ul class="auth-points">
+        <li>تأكيد بالبريد قبل أول دخول</li>
+        <li>عزل كامل بين حسابات المستخدمين</li>
+        <li>إلغاء المتابعة وحذف الحساب حقك</li>
+      </ul>
+    </div>
+    <div class="card auth-card">
+      <h2>تسجيل الدخول أو إنشاء حساب</h2>
+      <p id="authMsg" class="msg" role="status" aria-live="polite"></p>
+      <form id="authForm">
+        <label for="email">البريد الإلكتروني
+          <input id="email" name="email" type="email" required autocomplete="email" inputmode="email" dir="ltr" placeholder="name@example.com">
+        </label>
+        <label for="password">كلمة السر
+          <input id="password" name="password" type="password" required minlength="8" autocomplete="current-password" dir="ltr" placeholder="8 أحرف على الأقل">
+        </label>
+        <div class="row">
+          <button type="submit" data-mode="login" class="btn btn-gold">تسجيل الدخول</button>
+          <button type="submit" data-mode="signup" class="btn btn-ghost">إنشاء حساب</button>
+        </div>
+        <button type="button" id="forgotPassword" class="link-btn">نسيت كلمة السر؟</button>
+        <p class="fineprint">بإنشاء حسابك فأنت توافق على <a href="terms.html">الشروط</a> و<a href="privacy.html">سياسة الخصوصية</a> للنسخة التجريبية.</p>
+      </form>
+      <div id="checkEmail" class="check-email hidden" role="status">
+        <strong>تحقق من بريدك</strong>
+        <p id="checkEmailText"></p>
+        <button type="button" id="resendConfirmation" class="btn btn-ghost">إعادة إرسال رسالة التأكيد</button>
+      </div>
+      <form id="resetForm" class="hidden">
+        <h3>تعيين كلمة سر جديدة</h3>
+        <label for="newPassword">كلمة السر الجديدة
+          <input id="newPassword" name="new-password" type="password" required minlength="8" autocomplete="new-password" dir="ltr" placeholder="8 أحرف على الأقل">
+        </label>
+        <label for="confirmPassword">تأكيد كلمة السر الجديدة
+          <input id="confirmPassword" name="confirm-password" type="password" required minlength="8" autocomplete="new-password" dir="ltr" placeholder="أعد كتابتها">
+        </label>
+        <div class="row">
+          <button type="submit" class="btn btn-gold">حفظ كلمة السر الجديدة</button>
+        </div>
+      </form>
+      <button type="button" id="logout" class="btn btn-ghost hidden">تسجيل الخروج</button>
+    </div>
+  </section>
+
+  <section id="profile" class="card profile hidden" aria-labelledby="profile-title">
+    <p class="eyebrow">ملفك</p>
+    <h2 id="profile-title">قريبًا: ترشيحات أدق لك</h2>
+    <p>سنضيف التخصص وسنة التخرج ومستوى الإنجليزية لتحسين الترشيحات. لن نطلب مستندات حساسة في النسخة التجريبية.</p>
+  </section>
+
+  <section id="scholarships" class="section" aria-labelledby="scholarships-title">
+    <div class="section-head">
+      <div>
+        <p class="eyebrow">على الرادار الآن</p>
+        <h2 id="scholarships-title">المنح المتاحة</h2>
+      </div>
+      <p class="section-note">كل بطاقة تحمل مصدرها الرسمي وتاريخ آخر تحقق. الموعد «المتوقع» مبني على دورة سابقة ولم يُعلن رسميًا بعد.</p>
+    </div>
+    <p id="loadMsg" class="msg" role="status" aria-live="polite">جارٍ التحميل…</p>
+    <div id="cards" class="grid"></div>
+  </section>
+
+  <section id="pipeline" class="section" aria-labelledby="pipeline-title">
+    <div class="section-head">
+      <div>
+        <p class="eyebrow">مسارك الشخصي</p>
+        <h2 id="pipeline-title">قائمتي</h2>
+      </div>
+      <p class="section-note">المنح التي تتابعها ومرحلة كل واحدة: مهتم، أجهّز، قدّمت، ثم النتيجة.</p>
+    </div>
+    <p id="pipelineMsg" class="msg" role="status" aria-live="polite">سجّل الدخول لعرض المنح التي تتابعها.</p>
+    <div id="pipelineCards" class="grid"></div>
+  </section>
+
+  <section class="closing" aria-labelledby="closing-title">
+    <h2 id="closing-title">لا تدع موعدًا يمر من دون أن تراه.</h2>
+    <p>ابدأ بمتابعة منحة واحدة، ودع الرادار ينظّم الباقي.</p>
+    <a class="btn btn-gold" href="#scholarships">ابدأ الآن</a>
+  </section>
+</main>
+
+<footer>
+  <span class="brand-mark small" aria-hidden="true"><i></i></span>
+  <p>رادار المنح · نسخة تجريبية محدودة · تحقق دائمًا من المصدر الرسمي قبل التقديم.</p>
+  <nav aria-label="روابط ختامية"><a href="terms.html">الشروط</a><a href="privacy.html">الخصوصية</a></nav>
+</footer>
+<nav class="bottom-nav" aria-label="تنقل سريع">
+  <a href="#top">الرئيسية</a><a href="#scholarships">المنح</a><a href="#pipeline">قائمتي</a><a href="#authSection">حسابي</a>
+</nav>
+<script src="app.js"></script>
+</body>
+</html>
