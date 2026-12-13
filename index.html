@@ -138,10 +138,44 @@
     </div>
   </section>
 
-  <section id="profile" class="card profile hidden" aria-labelledby="profile-title">
-    <p class="eyebrow">ملفك</p>
-    <h2 id="profile-title">قريبًا: ترشيحات أدق لك</h2>
-    <p>سنضيف التخصص وسنة التخرج ومستوى الإنجليزية لتحسين الترشيحات. لن نطلب مستندات حساسة في النسخة التجريبية.</p>
+  <section id="profile" class="card profile" aria-labelledby="profile-title">
+    <p class="eyebrow">ملف التوافق</p>
+    <h2 id="profile-title">عرّفنا بنفسك لنحسب توافق كل منحة</h2>
+    <p>درجة التوافق مؤشر تنظيمي يشرح ملاءمة المنحة لملفك والوقت المتاح، وليست احتمال قبول. عند تسجيل الدخول تُحفظ الدرجة والتخصص والمستوى والإنجليزية وسنة التخرج في حسابك؛ الجنسية والعمر يُحفظان على هذا الجهاز فقط لأن مخطط قاعدة البيانات الحالي لا يحتوي عمودين لهما.</p>
+    <form id="profileForm" method="post">
+      <div class="form-grid">
+        <label for="profileLevel">المستوى المستهدف
+          <select id="profileLevel" name="target_level">
+            <option value="">اختر المستوى</option><option value="master">ماجستير</option><option value="phd">دكتوراه</option><option value="other">أخرى</option>
+          </select>
+        </label>
+        <label for="profileField">التخصص أو المجال
+          <input id="profileField" name="specialization" type="text" maxlength="120" autocomplete="off" placeholder="مثال: علوم الأغذية">
+        </label>
+        <label for="profileGrade">المعدل أو النسبة %
+          <input id="profileGrade" name="grade_pct" type="number" min="0" max="100" step="0.01" inputmode="decimal" placeholder="مثال: 82.5">
+        </label>
+        <label for="profileEnglish">مستوى الإنجليزية
+          <select id="profileEnglish" name="english_level">
+            <option value="">اختر المستوى</option><option>A2</option><option>B1</option><option>B2</option><option>C1</option>
+          </select>
+        </label>
+        <label for="profileGraduation">سنة التخرج
+          <input id="profileGraduation" name="graduation_year" type="number" min="2024" max="2035" inputmode="numeric" placeholder="2027">
+        </label>
+        <label for="profileAge">العمر الحالي <small>(على الجهاز فقط)</small>
+          <input id="profileAge" name="age" type="number" min="15" max="80" inputmode="numeric" placeholder="21">
+        </label>
+        <label for="profileNationality">الجنسية <small>(على الجهاز فقط)</small>
+          <input id="profileNationality" name="nationality" type="text" maxlength="80" autocomplete="country-name" placeholder="مصر">
+        </label>
+      </div>
+      <div class="row">
+        <button type="submit" class="btn btn-gold">حفظ الملف وحساب التوافق</button>
+        <button type="button" id="clearProfile" class="btn btn-ghost">مسح بيانات الجهاز</button>
+      </div>
+      <p id="profileMsg" class="msg" role="status" aria-live="polite"></p>
+    </form>
   </section>
 
   <section id="scholarships" class="section" aria-labelledby="scholarships-title">
@@ -152,8 +186,26 @@
       </div>
       <p class="section-note">كل بطاقة تحمل مصدرها الرسمي وتاريخ آخر تحقق. الموعد «المتوقع» مبني على دورة سابقة ولم يُعلن رسميًا بعد.</p>
     </div>
+    <div class="catalog-tools">
+      <label for="sortSelect">ترتيب المنح
+        <select id="sortSelect"><option value="deadline">الأقرب إغلاقًا</option><option value="compatibility">الأعلى توافقًا</option><option value="name">الاسم</option></select>
+      </label>
+      <p>اختر حتى 3 منح للمقارنة، واحفظ المنحة في قائمتك لمتابعة مرحلتها ومستنداتها.</p>
+    </div>
     <p id="loadMsg" class="msg" role="status" aria-live="polite">جارٍ التحميل…</p>
     <div id="cards" class="grid"></div>
+  </section>
+
+  <section id="compare" class="section" aria-labelledby="compare-title">
+    <div class="section-head"><div><p class="eyebrow">قرار أوضح</p><h2 id="compare-title">مقارنة المنح</h2></div>
+    <p class="section-note">قارن التوافق والتمويل والموعد والمستندات جنبًا إلى جنب. اختيارك للمقارنة محفوظ على هذا الجهاز.</p></div>
+    <div id="compareCards" class="compare-grid"></div>
+  </section>
+
+  <section id="alerts" class="card alerts" aria-labelledby="alerts-title">
+    <p class="eyebrow">التنبيهات</p>
+    <h2 id="alerts-title">كيف سينبهك الرادار؟</h2>
+    <p>حاليًا ترى العد التنازلي ودرجة الاستعجال داخل الموقع، وتظهر المنح القريبة في قائمتك. تنبيهات البريد قبل الموعد بـ30 و14 و7 و2 يوم مخطط لها، لكنها ليست مفعّلة بعد؛ لن ندّعي إرسال تنبيه قبل اختبارها فعليًا.</p>
   </section>
 
   <section id="pipeline" class="section" aria-labelledby="pipeline-title">
