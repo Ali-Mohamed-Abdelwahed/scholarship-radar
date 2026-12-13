@@ -340,6 +340,11 @@ function renderAuth() {
   $("authForm").classList.toggle("hidden", Boolean(user));
   $("logout").classList.toggle("hidden", !user);
   $("profile").classList.toggle("hidden", !user);
+  const heroCta = $("heroAuthCta");
+  if (heroCta) {
+    heroCta.textContent = user ? "اذهب إلى قائمتي" : "أنشئ حسابك مجانًا";
+    heroCta.href = user ? "#pipeline" : "#authSection";
+  }
   if (user) {
     hideCheckEmail();
     $("resetForm").classList.add("hidden");
