@@ -601,7 +601,7 @@ async function handleAuthSubmit(event) {
       const { data, error } = await sb.auth.signUp({
         email,
         password,
-        options: { emailRedirectTo: redirectUrl() },
+        options: { emailRedirectTo: redirectUrl(), data: { invite_code: ($('inviteCode')?.value || '').trim().toUpperCase() } },
       });
       if (error) throw error;
       if (!data.session) {
@@ -625,6 +625,8 @@ async function handleAuthSubmit(event) {
       setAuthMessage("البريد أو كلمة السر غير صحيحة.");
     } else if (message.includes("already registered") || message.includes("already been registered")) {
       setAuthMessage("هذا البريد مسجل بالفعل. سجّل الدخول أو استعد كلمة السر.");
+    } else if (message.includes("invite")) {
+      setAuthMessage("كود الدعوة غير صحيح أو مستخدم من قبل. النسخة التجريبية بالدعوات فقط.");
     } else if (message.includes("password")) {
       setAuthMessage("كلمة السر لا تستوفي الشروط. استخدم 8 أحرف على الأقل.");
     } else {
@@ -644,7 +646,7 @@ async function handleResendConfirmation() {
     const { error } = await sb.auth.resend({
       type: "signup",
       email: pendingConfirmationEmail,
-      options: { emailRedirectTo: redirectUrl() },
+      options: { emailRedirectTo: redirectUrl(), data: { invite_code: ($('inviteCode')?.value || '').trim().toUpperCase() } },
     });
     if (error) throw error;
     setAuthMessage("أعدنا إرسال رسالة التأكيد. تحقق من بريدك، بما في ذلك الرسائل غير المرغوبة.");
