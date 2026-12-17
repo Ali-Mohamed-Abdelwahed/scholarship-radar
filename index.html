@@ -101,7 +101,11 @@
       </ul>
     </div>
     <div class="card auth-card">
-      <h2>تسجيل الدخول أو إنشاء حساب</h2>
+      <h2>حسابك في رادار المنح</h2>
+      <div class="auth-tabs" role="tablist">
+        <button type="button" id="tabLogin" class="auth-tab is-active">تسجيل الدخول</button>
+        <button type="button" id="tabSignup" class="auth-tab">إنشاء حساب جديد</button>
+      </div>
       <p id="authMsg" class="msg" role="status" aria-live="polite"></p>
       <form id="authForm" method="post">
         <label for="email">البريد الإلكتروني
@@ -110,12 +114,11 @@
         <label for="password">كلمة السر
           <input id="password" name="password" type="password" required minlength="8" autocomplete="current-password" dir="ltr" placeholder="8 أحرف على الأقل">
         </label>
-        <label for="inviteCode">كود الدعوة (لإنشاء حساب جديد فقط)
+        <label for="inviteCode" id="inviteCodeLabel" class="hidden">كود الدعوة (النسخة التجريبية بالدعوات)
           <input id="inviteCode" name="inviteCode" type="text" autocomplete="off" dir="ltr" placeholder="ALPHA-XXXXXX">
         </label>
         <div class="row">
-          <button type="submit" data-mode="login" class="btn btn-gold">تسجيل الدخول</button>
-          <button type="submit" data-mode="signup" class="btn btn-ghost">إنشاء حساب</button>
+          <button type="submit" id="authSubmit" data-mode="login" class="btn btn-gold">تسجيل الدخول</button>
         </div>
         <button type="button" id="forgotPassword" class="link-btn">نسيت كلمة السر؟</button>
         <p class="fineprint">بإنشاء حسابك فأنت توافق على <a href="terms.html">الشروط</a> و<a href="privacy.html">سياسة الخصوصية</a> للنسخة التجريبية.</p>
@@ -144,6 +147,7 @@
   <section id="profile" class="card profile" aria-labelledby="profile-title">
     <p class="eyebrow">ملف التوافق</p>
     <h2 id="profile-title">عرّفنا بنفسك لنحسب توافق كل منحة</h2>
+    <p>املأ ما تعرفه فقط، ويمكنك تعديله في أي وقت. لا توجد إجابات خاطئة، وكل معلومة تضيفها تجعل ترتيب المنح أدق لك.</p>
     <p>درجة التوافق مؤشر تنظيمي يشرح ملاءمة المنحة لملفك والوقت المتاح، وليست احتمال قبول. عند تسجيل الدخول تُحفظ الدرجة والتخصص والمستوى والإنجليزية وسنة التخرج في حسابك؛ الجنسية والعمر يُحفظان على هذا الجهاز فقط لأن مخطط قاعدة البيانات الحالي لا يحتوي عمودين لهما.</p>
     <form id="profileForm" method="post">
       <div class="form-grid">

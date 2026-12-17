@@ -442,7 +442,7 @@ async function loadPipeline() {
     cards.replaceChildren(...data.map((entry) => {
       const found = byCycle.get(Number(entry.cycle_id));
       const article = el("article", "scholarship");
-      article.append(el("h3", "", found?.scholarship?.name || `دورة رقم ${entry.cycle_id}`));
+      article.append(el("h3", "", found?.scholarship?.name || "منحة محفوظة في قائمتك"));
       if (found?.cycle) article.append(el("p", "countdown", `${countdownText(found.cycle)} · آخر موعد ${dateFmt(found.cycle.closes_at_effective || found.cycle.closes_on)}`));
       const controls = el("form", "pipeline-controls"); controls.dataset.pipelineCycle = String(entry.cycle_id);
       const stageLabel = el("label", "", "مرحلة المتابعة");
@@ -625,6 +625,8 @@ async function handleAuthSubmit(event) {
       setAuthMessage("البريد أو كلمة السر غير صحيحة.");
     } else if (message.includes("already registered") || message.includes("already been registered")) {
       setAuthMessage("هذا البريد مسجل بالفعل. سجّل الدخول أو استعد كلمة السر.");
+    } else if (message.includes("database error") || message.includes("saving new user")) {
+      setAuthMessage(mode === "signup" ? "تعذر إنشاء الحساب. تأكد من كود الدعوة، فالنسخة التجريبية بالدعوات فقط وكل كود يستخدم مرة واحدة." : "تعذر تسجيل الدخول الآن. حاول مرة أخرى بعد قليل.");
     } else if (message.includes("invite")) {
       setAuthMessage("كود الدعوة غير صحيح أو مستخدم من قبل. النسخة التجريبية بالدعوات فقط.");
     } else if (message.includes("password")) {
@@ -870,3 +872,20 @@ function init() {
 }
 
 init();
+
+// Auth tabs: login vs signup
+(function(){
+  const tabLogin=document.getElementById("tabLogin"), tabSignup=document.getElementById("tabSignup");
+  const submit=document.getElementById("authSubmit"), invite=document.getElementById("inviteCodeLabel");
+  if(!tabLogin||!tabSignup||!submit) return;
+  function setMode(mode){
+    const signup=mode==="signup";
+    tabLogin.classList.toggle("is-active",!signup);
+    tabSignup.classList.toggle("is-active",signup);
+    submit.dataset.mode=mode;
+    submit.textContent=signup?"إنشاء الحساب":"تسجيل الدخول";
+    if(invite) invite.classList.toggle("hidden",!signup);
+  }
+  tabLogin.addEventListener("click",()=>setMode("login"));
+  tabSignup.addEventListener("click",()=>setMode("signup"));
+})();
