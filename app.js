@@ -325,7 +325,7 @@ function renderScholarship(s) {
       const key = `${s.id}:${tag}`;
       const item = el("li"); const label = el("label");
       const check = document.createElement("input"); check.type = "checkbox"; check.checked = Boolean(documentChecks[key]); check.dataset.documentCheck = key;
-      const text = el("span", "", req.name || tag);
+      const guide = (window.REQUIREMENT_GUIDES||{})[tag]; const text = el("span", "", guide ? `${guide.name} · ${req.name}` : (req.name || tag));
       const due = deadlineOf(cycle) ? new Date(deadlineOf(cycle).getTime() - Number(req.lead_days || 0) * 864e5) : null;
       text.append(el("small", "", `ابدأ قبل الموعد بـ${req.lead_days || 0} يوم${due ? ` · تاريخ مقترح: ${dateFmt(due)}` : ""} · الحفظ على الجهاز`));
       label.append(check, text); item.append(label); list.append(item);
@@ -475,7 +475,7 @@ async function loadPipeline() {
             const key = `${s.id}:${tag}`;
             const item = el("li"); const label = el("label");
             const check = document.createElement("input"); check.type = "checkbox"; check.checked = Boolean(documentChecks[key]); check.dataset.documentCheck = key;
-            const text = el("span", "", req.name || tag);
+            const guide = (window.REQUIREMENT_GUIDES||{})[tag]; const text = el("span", "", guide ? `${guide.name} · ${req.name}` : (req.name || tag));
             const due = deadlineOf(cycle) ? new Date(deadlineOf(cycle).getTime() - Number(req.lead_days || 0) * 864e5) : null;
             text.append(el("small", "", `ابدأ قبل الموعد بـ${req.lead_days || 0} يوم${due ? ` · تاريخ مقترح: ${dateFmt(due)}` : ""}`));
             label.append(check, text); item.append(label); list.append(item);
