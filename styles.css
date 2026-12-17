@@ -346,3 +346,14 @@ details.service-box summary{cursor:pointer;font-weight:700;color:var(--emerald)}
 .scholarship{overflow:hidden;overflow-wrap:anywhere}
 
 .guide p.specific{background:#fff;border-inline-start:3px solid var(--gold);border-radius:8px;padding:8px 10px;margin-top:8px}
+
+/* Detail page contrast + polish */
+.detail-hero{color:#fff}
+.detail-hero h1{color:#fff}
+.detail-hero .eyebrow{color:#a8d8c4}
+.detail-hero p{color:#e8f2ec}
+.detail-wrap .card h2{font-size:22px;color:var(--forest)}
+.detail-wrap .row{align-items:center}
+.doc label{font-size:16px}
+
+.detail-nav{display:flex;gap:18px;flex-wrap:wrap}
