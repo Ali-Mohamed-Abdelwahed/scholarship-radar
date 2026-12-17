@@ -502,7 +502,7 @@ async function loadPipeline() {
       const save = el("button", "btn btn-gold", "حفظ المرحلة"); save.type="submit";
       const remove = el("button", "btn danger-btn", "إلغاء المتابعة"); remove.type="button"; remove.dataset.removePipeline=String(entry.cycle_id);
       row.append(save, remove);
-      controls.append(stageLabel, nextLabel, dueLabel, row, el("p","msg"));
+      controls.append(stageLabel, nextLabel, row, el("p","msg"));
       article.append(controls);
       if (found?.scholarship) {
         const s = found.scholarship, cycle = found.cycle;
