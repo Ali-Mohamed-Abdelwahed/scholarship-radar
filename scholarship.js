@@ -67,6 +67,8 @@ async function load(){
       const g = el("div","guide hidden");
       const line=(b,t)=>{const p=el("p","");p.append(el("b","",b+" "));p.append(document.createTextNode(t));return p;};
       g.append(line("ما هو؟",guide.what), line("انتبه:",guide.warn), line("الوقت المعتاد:",guide.time));
+      const specific = (window.SCHOLARSHIP_SPECIFIC||{})[s.slug]?.[tag];
+      if (specific) { const sp = line("من المنحة نفسها:", specific); sp.className="specific"; g.append(sp); }
       more.addEventListener("click",()=>{ const open=g.classList.toggle("hidden"); more.textContent = open?"تفاصيل أكثر ▾":"تفاصيل أقل ▴"; });
       doc.append(more,g);
     }
