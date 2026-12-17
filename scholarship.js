@@ -1,16 +1,31 @@
 "use strict";
 const cfg = window.RADAR_CONFIG || {};
-const sb = (cfg.supabaseUrl && cfg.supabaseAnonKey && window.supabase)
-  ? window.supabase.createClient(cfg.supabaseUrl, cfg.supabaseAnonKey) : null;
+const configured = Boolean(cfg.supabaseUrl && cfg.supabaseAnonKey &&
+  !String(cfg.supabaseAnonKey).startsWith("REPLACE_") && window.supabase &&
+  typeof window.supabase.createClient === "function");
+const sb = configured ? window.supabase.createClient(cfg.supabaseUrl, cfg.supabaseAnonKey) : null;
 const $ = (id) => document.getElementById(id);
 function el(tag, cls, text){const n=document.createElement(tag);if(cls)n.className=cls;if(text!=null)n.textContent=String(text);return n;}
 const dateFmt = (v)=>{ if(!v) return "غير معلن"; const d=new Date(v); return isNaN(d)?String(v):d.toLocaleDateString("ar-EG",{day:"numeric",month:"long",year:"numeric"}); };
 let checks = {};
-try { checks = JSON.parse(localStorage.getItem("radar-document-checks")||"{}"); } catch { checks = {}; }
-function saveChecks(){ try{localStorage.setItem("radar-document-checks",JSON.stringify(checks));}catch{} }
+let localScope = "guest";
+const plainObject = (v)=>v && typeof v === "object" && !Array.isArray(v) ? v : {};
+function scopedKey(base){ return `${base}:${localScope}`; }
+function readScoped(base){
+  let raw=null;
+  try{ raw=localStorage.getItem(scopedKey(base)); }catch{}
+  if(raw===null && localScope!=="guest"){
+    try{ const legacy=localStorage.getItem(base);
+      if(legacy!==null){ raw=legacy; localStorage.setItem(scopedKey(base),legacy); localStorage.removeItem(base); }
+    }catch{}
+  }
+  if(raw===null && localScope==="guest"){ try{ raw=localStorage.getItem(base); }catch{} }
+  try{ return plainObject(JSON.parse(raw||"{}")); }catch{ return {}; }
+}
+function saveChecks(){ try{localStorage.setItem(scopedKey("radar-document-checks"),JSON.stringify(checks));}catch{} }
 /* Shared documents: a document type checked once counts in every scholarship.
    Old per-scholarship keys ("<id>:<tag>") migrate to tag keys and are removed. */
-(function migrateChecks(){
+function migrateChecks(){
   let changed = false;
   for (const key of Object.keys(checks)) {
     const sep = key.indexOf(":");
@@ -22,24 +37,44 @@ function saveChecks(){ try{localStorage.setItem("radar-document-checks",JSON.str
     }
   }
   if (changed) saveChecks();
-})();
+}
 const docDone = (tag) => Boolean(checks[tag]);
 
 async function load(){
   const box = $("detail");
-  const id = new URLSearchParams(location.search).get("id");
-  if(!sb || !id){ box.replaceChildren(el("p","msg","تعذر تحميل المنحة.")); return; }
-  const [sRes,cRes,reqRes,docRes] = await Promise.all([
-    sb.from("public_scholarships").select("*").eq("id",id).maybeSingle(),
-    sb.from("public_cycles").select("*").eq("scholarship_id",id).order("closes_on"),
-    sb.from("public_requirements").select("tag,name,lead_days"),
-    sb.from("public_scholarship_documents").select("requirement_tag").eq("scholarship_id",id),
-  ]);
+  const id = Number(new URLSearchParams(location.search).get("id"));
+  if(!sb || !Number.isInteger(id) || id<=0){ box.replaceChildren(el("p","msg","تعذر تحميل المنحة.")); return; }
+  try {
+    const { data: sessionData } = await sb.auth.getSession();
+    localScope = sessionData?.session?.user?.id || "guest";
+  } catch { localScope = "guest"; }
+  checks = readScoped("radar-document-checks");
+  migrateChecks();
+  let sRes,cRes,reqRes,docRes;
+  try {
+    [sRes,cRes,reqRes,docRes] = await Promise.all([
+      sb.from("public_scholarships").select("id,slug,name,provider,country,level,fields,funding_type,funding_coverage,official_url").eq("id",id).maybeSingle(),
+      sb.from("public_cycles").select("id,scholarship_id,status,closes_on,closes_at_effective,last_verified").eq("scholarship_id",id).order("closes_on"),
+      sb.from("public_requirements").select("tag,name,lead_days"),
+      sb.from("public_scholarship_documents").select("requirement_tag").eq("scholarship_id",id),
+    ]);
+    const failed=[sRes,cRes,reqRes,docRes].find(r=>r.error);
+    if(failed) throw failed.error;
+  } catch(error) {
+    console.error(error);
+    const retry=el("button","btn btn-gold","حاول مرة أخرى"); retry.type="button";
+    retry.addEventListener("click",load);
+    box.replaceChildren(el("p","msg","تعذر تحميل المنحة الآن. تحقق من اتصالك."),retry);
+    return;
+  }
   const s = sRes.data;
   if(!s){ box.replaceChildren(el("p","msg","لم نجد هذه المنحة.")); return; }
-  const cycle = (cRes.data||[])[0] || null;
+  const cycles=[...(cRes.data||[])].sort((a,b)=>
+    (new Date(a.closes_at_effective||a.closes_on).getTime()||Infinity)-
+    (new Date(b.closes_at_effective||b.closes_on).getTime()||Infinity));
+  const cycle = cycles.find(c=>new Date(c.closes_at_effective||c.closes_on).getTime()>=Date.now()) || cycles[cycles.length-1] || null;
   const reqByTag = new Map((reqRes.data||[]).map(r=>[r.tag,r]));
-  const tags = (docRes.data||[]).map(d=>d.requirement_tag);
+  const tags = [...new Set((docRes.data||[]).map(d=>d.requirement_tag))];
   document.title = s.name + " — رادار المنح";
 
   const hero = el("section","detail-hero");
@@ -57,8 +92,8 @@ async function load(){
   const doneCount = ()=>tags.filter(t=>docDone(t)).length;
   const head = el("div","row"); head.append(el("h2","","تقدمك في هذه المنحة"));
   const count = el("b",""); head.append(count);
-  const meter = el("div","meter"); const fill = el("i",""); meter.append(fill);
-  const paint = ()=>{ const d=doneCount(); count.textContent = tags.length?`${d} من ${tags.length} مستندات جاهزة`:""; fill.style.width = tags.length?Math.round(d/tags.length*100)+"%":"0%"; };
+  const meter = el("div","meter"); meter.setAttribute("role","progressbar"); meter.setAttribute("aria-label","تقدم تجهيز المستندات"); meter.setAttribute("aria-valuemin","0"); meter.setAttribute("aria-valuemax","100"); const fill = el("i",""); meter.append(fill);
+  const paint = ()=>{ const d=doneCount(); count.textContent = tags.length?`${d} من ${tags.length} مستندات جاهزة`:""; const pct=tags.length?Math.round(d/tags.length*100):0; fill.style.width=pct+"%"; meter.setAttribute("aria-valuenow",String(pct)); };
   progress.append(head,meter);
 
   const prep = el("section","card");
@@ -83,7 +118,8 @@ async function load(){
     label.append(check,text); doc.append(label);
     if(guide){
       const more = el("button","more","تفاصيل أكثر ▾"); more.type="button";
-      const g = el("div","guide hidden");
+      const g = el("div","guide hidden"); g.id=`guide-${tag}`;
+      more.setAttribute("aria-expanded","false"); more.setAttribute("aria-controls",g.id);
       const line=(b,t)=>{const p=el("p","");p.append(el("b","",b+" "));p.append(document.createTextNode(t));return p;};
       const whatLine=line("ما هو؟",guide.what); whatLine.className="guide-what";
       const warnLine=line("انتبه:",guide.warn); warnLine.className="guide-warn";
@@ -91,7 +127,7 @@ async function load(){
       g.append(whatLine, warnLine, timeLine);
       const specific = (window.SCHOLARSHIP_SPECIFIC||{})[s.slug]?.[tag];
       if (specific) { const sp = line("من المنحة نفسها:", specific); sp.className="specific"; g.append(sp); }
-      more.addEventListener("click",()=>{ const open=g.classList.toggle("hidden"); more.textContent = open?"تفاصيل أكثر ▾":"تفاصيل أقل ▴"; });
+      more.addEventListener("click",()=>{ const hidden=g.classList.toggle("hidden"); more.textContent = hidden?"تفاصيل أكثر ▾":"تفاصيل أقل ▴"; more.setAttribute("aria-expanded",String(!hidden)); });
       doc.append(more,g);
     }
     prep.append(doc);
@@ -102,7 +138,7 @@ async function load(){
   foot.append(el("p","muted", cycle?.last_verified ? `آخر تحقق من المصدر: ${dateFmt(cycle.last_verified)}` : "تحقق دائمًا من المصدر الرسمي قبل التقديم."));
   if(s.official_url){
     try{ const u=new URL(s.official_url);
-      if(u.protocol==="http:"||u.protocol==="https:"){
+      if(u.protocol==="https:"){
         const a=el("a","btn btn-gold","افتح المصدر الرسمي ↗"); a.href=u.href; a.target="_blank"; a.rel="noopener noreferrer";
         foot.append(a);
       } }catch{}
@@ -170,19 +206,18 @@ async function load(){
   // Private notes (this device only for now; no account column yet)
   const notes = el("section","card");
   notes.append(el("h2","","ملاحظاتك الخاصة"));
-  notes.append(el("p","muted","اكتب ما تريد تذكّره عن هذه المنحة: روابط، أسماء، أفكار لخطاب الدافع. ملاحظاتك تُحفظ على هذا الجهاز فقط حاليًا، ولن تظهر على جهاز آخر."));
-  let allNotes = {};
-  try { allNotes = JSON.parse(localStorage.getItem("radar-notes")||"{}"); } catch { allNotes = {}; }
+  notes.append(el("p","muted","اكتب ما تريد تذكّره عن هذه المنحة: روابط، أسماء، أفكار لخطاب الدافع. ملاحظاتك تُحفظ على هذا الجهاز فقط حاليًا ومرتبطة بحسابك الحالي على هذا المتصفح، ولن تظهر على جهاز آخر."));
+  let allNotes = readScoped("radar-notes");
   const noteArea = document.createElement("textarea");
   noteArea.className = "notes-area"; noteArea.rows = 5; noteArea.maxLength = 5000;
-  noteArea.placeholder = "مثال: أطلب خطاب التوصية من دكتور… قبل نهاية الشهر";
+  noteArea.placeholder = "مثال: أطلب خطاب التوصية من دكتور… قبل نهاية الشهر"; noteArea.setAttribute("aria-label","ملاحظاتك الخاصة عن هذه المنحة");
   noteArea.value = allNotes[s.id] || "";
   const noteRow = el("div","row");
   const noteSave = el("button","btn btn-gold","حفظ الملاحظات"); noteSave.type = "button";
   const noteMsg = el("p","msg"); noteMsg.setAttribute("role","status");
   noteSave.addEventListener("click",()=>{
     allNotes[s.id] = noteArea.value;
-    try { localStorage.setItem("radar-notes", JSON.stringify(allNotes)); noteMsg.textContent = "حُفظت ملاحظاتك على هذا الجهاز."; }
+    try { localStorage.setItem(scopedKey("radar-notes"), JSON.stringify(allNotes)); noteMsg.textContent = "حُفظت ملاحظاتك على هذا الجهاز."; }
     catch { noteMsg.textContent = "تعذر الحفظ على هذا الجهاز."; }
   });
   noteRow.append(noteSave);
@@ -196,8 +231,21 @@ async function load(){
     exportCard.append(el("p","muted","نزّل ملفًا فيه موعد إغلاق هذه المنحة وأيام بدء تجهيز كل مستند، وأضفه إلى تقويم هاتفك أو حاسوبك."));
     const btn = el("button","btn btn-gold","أضف المواعيد إلى تقويمك"); btn.type = "button";
     btn.addEventListener("click",()=>{
-      const deadline = new Date(deadlineRaw);
-      const esc = (t)=>String(t).replace(/\\/g,"\\\\").replace(/;/g,"\\;").replace(/,/g,"\\,").replace(/\n/g,"\\n");
+      const parseDay=(value)=>{
+        const m=String(value).match(/^(\d{4})-(\d{2})-(\d{2})/);
+        if(m) return new Date(Number(m[1]),Number(m[2])-1,Number(m[3]));
+        const d=new Date(value); return isNaN(d)?null:new Date(d.getFullYear(),d.getMonth(),d.getDate());
+      };
+      const deadline = parseDay(deadlineRaw);
+      if(!deadline){ btn.textContent="الموعد غير صالح للتصدير"; return; }
+      const esc = (t)=>String(t).replace(/\\/g,"\\\\").replace(/\r\n|\r|\n/g,"\\n").replace(/;/g,"\\;").replace(/,/g,"\\,");
+      const fold=(line)=>{
+        const out=[]; let cur="",bytes=0;
+        for(const ch of line){ const n=new TextEncoder().encode(ch).length;
+          if(bytes+n>73 && cur){ out.push(cur); cur=" "+ch; bytes=1+n; }
+          else { cur+=ch; bytes+=n; } }
+        out.push(cur); return out;
+      };
       const day = (d)=>`${d.getFullYear()}${String(d.getMonth()+1).padStart(2,"0")}${String(d.getDate()).padStart(2,"0")}`;
       const stamp = new Date().toISOString().replace(/[-:]/g,"").split(".")[0] + "Z";
       const events = [{ at: deadline, title: `إغلاق التقديم: ${s.name}` }];
@@ -215,7 +263,7 @@ async function load(){
           `SUMMARY:${esc(ev.title)}`, "END:VEVENT");
       });
       lines.push("END:VCALENDAR");
-      const blob = new Blob([lines.join("\r\n")], { type: "text/calendar;charset=utf-8" });
+      const blob = new Blob([lines.flatMap(fold).join("\r\n")+"\r\n"], { type: "text/calendar;charset=utf-8" });
       const a = document.createElement("a");
       a.href = URL.createObjectURL(blob);
       a.download = `scholarship-${s.id}-dates.ics`;

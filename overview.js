@@ -29,8 +29,19 @@ function el(tag, className, text) {
    every scholarship that asks for it. Old per-scholarship keys
    ("<scholarshipId>:<tag>") are migrated to tag keys and removed. */
 let documentChecks = {};
-try { documentChecks = JSON.parse(localStorage.getItem("radar-document-checks") || "{}") || {}; } catch { documentChecks = {}; }
-(function migrateDocumentChecks() {
+const plainObject=(v)=>v&&typeof v==="object"&&!Array.isArray(v)?v:{};
+let localScope="guest";
+function loadDocumentChecks(){
+  let raw=null; const key=`radar-document-checks:${localScope}`;
+  try{raw=localStorage.getItem(key);}catch{}
+  if(raw===null&&localScope!=="guest"){
+    try{const legacy=localStorage.getItem("radar-document-checks");
+      if(legacy!==null){raw=legacy;localStorage.setItem(key,legacy);localStorage.removeItem("radar-document-checks");}}catch{}
+  }
+  try{documentChecks=plainObject(JSON.parse(raw||"{}"));}catch{documentChecks={};}
+  migrateDocumentChecks();
+}
+function migrateDocumentChecks() {
   let changed = false;
   for (const key of Object.keys(documentChecks)) {
     const sep = key.indexOf(":");
@@ -42,9 +53,9 @@ try { documentChecks = JSON.parse(localStorage.getItem("radar-document-checks") 
     }
   }
   if (changed) {
-    try { localStorage.setItem("radar-document-checks", JSON.stringify(documentChecks)); } catch { /* private mode */ }
+    try { localStorage.setItem(`radar-document-checks:${localScope}`, JSON.stringify(documentChecks)); } catch { /* private mode */ }
   }
-})();
+}
 function docDone(tag) { return Boolean(documentChecks[tag]); }
 
 function deadlineOf(cycle) {
@@ -138,7 +149,7 @@ function renderOverview(data, byCycle, documentsByScholarship) {
     const pct = r.tags.length ? Math.round(r.done / r.tags.length * 100) : 0;
     row.append(el("strong", "", r.s?.name || "منحة محفوظة"));
     row.append(el("span", "stage-chip", STAGE_LABELS[r.entry.stage] || r.entry.stage));
-    const meter = el("span", "meter mini"); const fill = el("i", ""); fill.style.width = pct + "%"; meter.append(fill);
+    const meter = el("span", "meter mini"); meter.setAttribute("role","progressbar"); meter.setAttribute("aria-label","تقدم تجهيز المستندات"); meter.setAttribute("aria-valuemin","0"); meter.setAttribute("aria-valuemax","100"); meter.setAttribute("aria-valuenow",String(pct)); const fill = el("i", ""); fill.style.width = pct + "%"; meter.append(fill);
     row.append(meter);
     row.append(el("span", "muted", r.tags.length ? `${r.done}/${r.tags.length} مستندات` : ""));
     row.append(el("span", "muted", r.cycle ? countdownText(r.cycle) : ""));
@@ -168,6 +179,8 @@ async function loadOverview() {
     const { data: sessionData, error: sessionError } = await sb.auth.getSession();
     if (sessionError) throw sessionError;
     const user = sessionData?.session?.user || null;
+    localScope = user?.id || "guest";
+    loadDocumentChecks();
     if (!user) {
       box.replaceChildren(messageState(
         "سجّل الدخول لترى رؤيتك العامة",
@@ -178,11 +191,11 @@ async function loadOverview() {
       return;
     }
     const [s, c, req, docs, pipeline] = await Promise.all([
-      sb.from("public_scholarships").select("*").order("name"),
-      sb.from("public_cycles").select("*").order("closes_on"),
+      sb.from("public_scholarships").select("id,name").order("name"),
+      sb.from("public_cycles").select("id,scholarship_id,status,closes_on,closes_at_effective,last_verified").order("closes_on"),
       sb.from("public_requirements").select("tag,name,lead_days,scope"),
       sb.from("public_scholarship_documents").select("scholarship_id,requirement_tag"),
-      sb.from("pipeline").select("cycle_id,stage,next_step,updated_at").order("updated_at", { ascending: false }),
+      sb.from("pipeline").select("cycle_id,stage,next_step,updated_at").eq("user_id", user.id).order("updated_at", { ascending: false }),
     ]);
     const failed = [s, c, req, docs, pipeline].find((res) => res.error);
     if (failed) throw failed.error;
@@ -198,7 +211,7 @@ async function loadOverview() {
     const documentsByScholarship = new Map();
     for (const doc of docs.data || []) {
       const list = documentsByScholarship.get(doc.scholarship_id) || [];
-      list.push(doc.requirement_tag);
+      if (!list.includes(doc.requirement_tag)) list.push(doc.requirement_tag);
       documentsByScholarship.set(doc.scholarship_id, list);
     }
     const cyclesByScholarship = new Map();
