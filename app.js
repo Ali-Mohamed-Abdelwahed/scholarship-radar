@@ -268,7 +268,10 @@ function renderCards() {
 function renderScholarship(s) {
   const cycle = firstCycle(s);
   const article = el("article", "scholarship");
-  article.append(el("h3", "", s.name || "منحة"));
+  const title = el("h3", "");
+  const titleLink = el("a", "scholarship-link", s.name || "منحة");
+  titleLink.href = `scholarship.html?id=${encodeURIComponent(s.id)}`;
+  title.append(titleLink); article.append(title);
   const meta = [s.provider, s.country, s.level, s.fields].filter(Boolean).join(" · ");
   if (meta) article.append(el("p", "meta", meta));
   if (s.funding_coverage || s.funding_type) article.append(el("p", "", s.funding_coverage || s.funding_type));
