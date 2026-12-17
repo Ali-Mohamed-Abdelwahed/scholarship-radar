@@ -1013,7 +1013,9 @@ function renderCalendar() {
   next.addEventListener("click", () => { calendarCursor = new Date(year, month + 1, 1); renderCalendar(); });
   head.append(prev, el("h3", "", `${MONTH_NAMES[month]} ${year}`), next);
   wrap.append(head);
-  wrap.append(el("p", "muted", "علامة الإغلاق تعني آخر موعد للتقديم، وباقي العلامات هي أيام بدء تجهيز المستندات المقترحة. اضغط أي موعد لفتح صفحة المنحة."));
+  const legend = el("div", "calendar-legend");
+  legend.append(el("span", "legend-close", "إغلاق التقديم"), el("span", "legend-start", "بدء تجهيز مستند"), el("span", "muted", "اضغط أي موعد لفتح صفحة المنحة."));
+  wrap.append(legend);
 
   const grid = el("div", "calendar-grid");
   for (const name of DAY_NAMES) grid.append(el("div", "calendar-dayname", name));
