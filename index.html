@@ -26,9 +26,9 @@
   <nav aria-label="التنقل الرئيسي">
     <a href="#scholarships">المنح</a>
     <a href="#how">كيف يعمل؟</a>
-    <a href="#pipeline">قائمتي</a>
+    <a href="pipeline.html">قائمتي</a>
     <a href="overview.html">رؤية عامة</a>
-    <a href="#calendar">التقويم</a>
+    <a href="calendar.html">التقويم</a>
     <a href="#compare">المقارنة</a>
     <a href="#account">حسابي</a>
     <a href="terms.html">الشروط</a>
@@ -120,33 +120,13 @@
 
   <p class="alerts-note">تنبيهات البريد قبل الموعد مخطط لها وليست مفعّلة بعد؛ حاليًا ترى العد التنازلي ومواعيدك داخل الموقع والتقويم. <a href="terms.html">تفاصيل النسخة التجريبية</a></p>
 
-  <section id="pipeline" class="section" aria-labelledby="pipeline-title">
-    <div class="section-head">
-      <div>
-        <p class="eyebrow">مسارك الشخصي</p>
-        <h2 id="pipeline-title">قائمتي</h2>
-      </div>
-      <p class="section-note">المنح التي تتابعها ومرحلة كل واحدة: مهتم، أجهّز، قدّمت، ثم النتيجة. <a href="overview.html">افتح رؤية عامة</a></p>
-    </div>
-    <p id="pipelineMsg" class="msg" role="status" aria-live="polite">سجّل الدخول لعرض المنح التي تتابعها.</p>
-    <div id="pipelineCards" class="grid"></div>
-  </section>
-
-  <section id="calendar" class="section" aria-labelledby="calendar-title">
-    <div class="section-head">
-      <div>
-        <p class="eyebrow">مواعيدك في مكان واحد</p>
-        <h2 id="calendar-title">تقويم المواعيد</h2>
-      </div>
-      <p class="section-note">مواعيد إغلاق منحك المحفوظة وأيام بدء تجهيز مستنداتها، شهرًا بشهر.</p>
-    </div>
-    <div id="calendarBox"></div>
-  </section>
-
-  <section id="account" class="account-zone" aria-labelledby="account-title">
-    <p class="eyebrow">حسابك وملفك</p>
-    <h2 id="account-title">حسابي وملفي الدراسي</h2>
-    <p class="section-note">ملف التوافق أولًا، ثم حسابك في النهاية، حتى لا يقطعا تصفحك للمنح.</p>
+  <div id="accountModal" class="account-modal hidden">
+    <div class="account-backdrop" data-account-close></div>
+    <section id="account" class="account-zone account-dialog" role="dialog" aria-modal="true" aria-labelledby="account-title" tabindex="-1">
+      <button type="button" id="accountClose" class="account-close" aria-label="إغلاق حسابي وملفي الدراسي">×</button>
+      <p class="eyebrow">حسابك وملفك</p>
+      <h2 id="account-title">حسابي وملفي الدراسي</h2>
+      <p class="section-note">ملف التوافق أولًا، ثم حسابك في النهاية، حتى لا يقطعا تصفحك للمنح.</p>
   <section id="profile" class="card profile" aria-labelledby="profile-title">
     <p class="eyebrow">ملف التوافق</p>
     <h2 id="profile-title">عرّفنا بنفسك لنحسب توافق كل منحة</h2>
@@ -243,7 +223,8 @@
     </div>
   </section>
 
-  </section>
+    </section>
+  </div>
 
   <section class="closing" aria-labelledby="closing-title">
     <h2 id="closing-title">لا تدع موعدًا يمر من دون أن تراه.</h2>
@@ -258,7 +239,7 @@
   <nav aria-label="روابط ختامية"><a href="terms.html">الشروط</a><a href="privacy.html">الخصوصية</a></nav>
 </footer>
 <nav class="bottom-nav" aria-label="تنقل سريع">
-  <a href="#top">الرئيسية</a><a href="#scholarships">المنح</a><a href="#pipeline">قائمتي</a><a href="#calendar">التقويم</a><a href="#account">حسابي</a>
+  <a href="#top">الرئيسية</a><a href="#scholarships">المنح</a><a href="pipeline.html">قائمتي</a><a href="calendar.html">التقويم</a><a href="#account">حسابي</a>
 </nav>
 <script src="guides.js"></script>
 <script src="app.js"></script>

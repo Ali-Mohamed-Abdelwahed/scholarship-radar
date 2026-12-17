@@ -167,7 +167,8 @@ function eligibilityReasons(s) {
 }
 
 function setAuthMessage(text) {
-  $("authMsg").textContent = text || "";
+  const msg = $("authMsg");
+  if (msg) msg.textContent = text || "";
 }
 
 function emptyState(title, body) {
@@ -192,15 +193,15 @@ async function loadScholarships() {
   const msg = $("loadMsg");
   const cards = $("cards");
   if (!sb) {
-    msg.textContent = "ضع مفتاح Supabase العام (anon/publishable) في config.js لتشغيل البيانات.";
-    cards.replaceChildren(emptyState("البيانات غير مفعّلة بعد", "إعداد الاتصال لم يكتمل في هذه النسخة."));
+    if (msg) msg.textContent = "ضع مفتاح Supabase العام (anon/publishable) في config.js لتشغيل البيانات.";
+    cards?.replaceChildren(emptyState("البيانات غير مفعّلة بعد", "إعداد الاتصال لم يكتمل في هذه النسخة."));
     return;
   }
   if (loadingScholarships) return;
   loadingScholarships = true;
-  msg.textContent = "جارٍ تحميل المنح…";
-  cards.setAttribute("aria-busy", "true");
-  if (!scholarshipsLoaded) {
+  if (msg) msg.textContent = "جارٍ تحميل المنح…";
+  cards?.setAttribute("aria-busy", "true");
+  if (!scholarshipsLoaded && cards) {
     cards.replaceChildren(emptyState("جارٍ التحميل…", "نقرأ المنح الموثقة من قاعدة البيانات."));
   }
   try {
@@ -233,18 +234,18 @@ async function loadScholarships() {
     }
     allScholarships = s.data || [];
     scholarshipsLoaded = true;
-    msg.textContent = "";
+    if (msg) msg.textContent = "";
     renderCards();
     if (user) loadPipeline(); // refresh names now that catalog is known
   } catch (error) {
     console.error(error);
-    msg.textContent = "تعذر تحميل المنح الآن.";
-    cards.replaceChildren(
+    if (msg) msg.textContent = "تعذر تحميل المنح الآن.";
+    cards?.replaceChildren(
       errorState("حدث خطأ في التحميل", "تحقق من اتصالك ثم حاول مرة أخرى.", () => loadScholarships())
     );
   } finally {
     loadingScholarships = false;
-    cards.removeAttribute("aria-busy");
+    cards?.removeAttribute("aria-busy");
   }
 }
 
@@ -254,7 +255,7 @@ function firstCycle(scholarship) {
 
 function renderCards() {
   const cards = $("cards");
-  if (!scholarshipsLoaded) return;
+  if (!cards || !scholarshipsLoaded) return;
   const q = ($("searchInput")?.value || "").trim().toLowerCase();
   const list = allScholarships.filter((s) => {
     const cycle = firstCycle(s);
@@ -399,6 +400,7 @@ function renderScholarship(s) {
 
 function renderCompare() {
   const box = $("compareCards");
+  if (!box) return;
   const selected = allScholarships.filter((s) => compareIds.has(Number(s.id)));
   const fullLink = $("compareFullLink");
   if (!selected.length) {
@@ -423,7 +425,7 @@ async function addPipeline(cycleId, button) {
   if (!Number.isInteger(cycleId) || cycleId <= 0 || addingCycleIds.has(cycleId)) return;
   if (!user) {
     setAuthMessage("سجّل الدخول أولًا لتتابع المنحة.");
-    window.location.hash = "account";
+    openAccountModal();
     return;
   }
   addingCycleIds.add(cycleId);
@@ -434,11 +436,11 @@ async function addPipeline(cycleId, button) {
   try {
     const { error } = await sb.rpc("add_pipeline_entry", { p_cycle_id: cycleId, p_stage: "interested" });
     if (error) throw error;
-    $("pipelineMsg").textContent = "أُضيفت المنحة إلى قائمتك.";
+    if ($("pipelineMsg")) $("pipelineMsg").textContent = "أُضيفت المنحة إلى قائمتك.";
     await loadPipeline();
   } catch (error) {
     console.error(error);
-    $("pipelineMsg").textContent = "تعذر الإضافة. قد تكون وصلت لحد النسخة المجانية أو انتهت الدورة.";
+    if ($("pipelineMsg")) $("pipelineMsg").textContent = "تعذر الإضافة. قد تكون وصلت لحد النسخة المجانية أو انتهت الدورة.";
   } finally {
     addingCycleIds.delete(cycleId);
     if (button && button.isConnected) {
@@ -453,9 +455,9 @@ function clearPipeline(message) {
   pipelineByCycle = new Map();
   lastPipeline = null;
   renderCalendar();
-  $("pipelineCards").replaceChildren();
-  $("pipelineCards").removeAttribute("aria-busy");
-  $("pipelineMsg").textContent = message || "";
+  $("pipelineCards")?.replaceChildren();
+  $("pipelineCards")?.removeAttribute("aria-busy");
+  if ($("pipelineMsg")) $("pipelineMsg").textContent = message || "";
 }
 
 async function loadPipeline() {
@@ -466,8 +468,8 @@ async function loadPipeline() {
   if (loadingPipeline) return;
   loadingPipeline = true;
   const cards = $("pipelineCards");
-  cards.setAttribute("aria-busy", "true");
-  $("pipelineMsg").textContent = "جارٍ تحميل قائمتك…";
+  cards?.setAttribute("aria-busy", "true");
+  if ($("pipelineMsg")) $("pipelineMsg").textContent = "جارٍ تحميل قائمتك…";
   try {
     const { data, error } = await sb
       .from("pipeline")
@@ -475,13 +477,13 @@ async function loadPipeline() {
       .order("updated_at", { ascending: false });
     if (error) throw error;
     if (!user) return; // signed out while loading
-    $("pipelineMsg").textContent = "";
+    if ($("pipelineMsg")) $("pipelineMsg").textContent = "";
     if (!data?.length) {
       pipelineByCycle = new Map();
       lastPipeline = null;
       renderCalendar();
-      cards.replaceChildren(
-        emptyState("قائمتك فارغة بعد", "اختر منحة من الأعلى واضغط «تابع هذه المنحة» لتبدأ مسارك.")
+      cards?.replaceChildren(
+        emptyState("قائمتك فارغة بعد", "اختر منحة من صفحة المنح واضغط «تابع هذه المنحة» لتبدأ مسارك.")
       );
       return;
     }
@@ -490,7 +492,7 @@ async function loadPipeline() {
     for (const s of allScholarships) for (const cycle of cyclesByScholarship.get(s.id) || []) byCycle.set(Number(cycle.id), { scholarship: s, cycle });
     lastPipeline = { data, byCycle };
     renderCalendar();
-    cards.replaceChildren(...data.map((entry) => {
+    cards?.replaceChildren(...data.map((entry) => {
       const found = byCycle.get(Number(entry.cycle_id));
       const article = el("article", "scholarship pipeline-card");
       article.append(el("h3", "", found?.scholarship?.name || "منحة محفوظة في قائمتك"));
@@ -548,16 +550,17 @@ async function loadPipeline() {
   } catch (error) {
     console.error(error);
     if (!user) return;
-    $("pipelineMsg").textContent = "تعذر تحميل قائمتك.";
-    cards.replaceChildren(errorState("حدث خطأ في التحميل", "حاول مرة أخرى.", () => loadPipeline()));
+    if ($("pipelineMsg")) $("pipelineMsg").textContent = "تعذر تحميل قائمتك.";
+    cards?.replaceChildren(errorState("حدث خطأ في التحميل", "حاول مرة أخرى.", () => loadPipeline()));
   } finally {
     loadingPipeline = false;
-    cards.removeAttribute("aria-busy");
+    cards?.removeAttribute("aria-busy");
   }
 }
 
 /* ---------- Profile ---------- */
 function fillProfileForm() {
+  if (!$("profileLevel")) return;
   $("profileLevel").value = profile.target_level || "";
   $("profileField").value = profile.specialization || "";
   $("profileGrade").value = profile.grade_pct ?? "";
@@ -614,20 +617,20 @@ async function handleProfileSubmit(event) {
 
 /* ---------- Auth UI ---------- */
 function renderAuth() {
-  $("authBox").textContent = user?.email || "";
-  $("authForm").classList.toggle("hidden", Boolean(user));
+  if ($("authBox")) $("authBox").textContent = user?.email || "";
+  $("authForm")?.classList.toggle("hidden", Boolean(user));
   $("authTabs")?.classList.toggle("hidden", Boolean(user));
   const authCardTitle = $("authCardTitle");
   if (authCardTitle) authCardTitle.textContent = user ? "أنت مسجل الدخول" : "حسابك في رادار المنح";
-  $("logout").classList.toggle("hidden", !user);
+  $("logout")?.classList.toggle("hidden", !user);
   const heroCta = $("heroAuthCta");
   if (heroCta) {
     heroCta.textContent = user ? "✓ تم تسجيل دخولك — اذهب إلى قائمتي" : "أنشئ حسابك مجانًا";
-    heroCta.href = user ? "#pipeline" : "#account";
+    heroCta.href = user ? "pipeline.html" : "#account";
   }
   if (user) {
     hideCheckEmail();
-    $("resetForm").classList.add("hidden");
+    $("resetForm")?.classList.add("hidden");
   } else {
     clearPipeline("سجّل الدخول لعرض المنح التي تتابعها.");
   }
@@ -641,7 +644,7 @@ function showCheckEmail(email) {
 }
 
 function hideCheckEmail() {
-  $("checkEmail").classList.add("hidden");
+  $("checkEmail")?.classList.add("hidden");
 }
 
 function startResendCooldown() {
@@ -653,6 +656,7 @@ function startResendCooldown() {
 
 function updateResendButton() {
   const button = $("resendConfirmation");
+  if (!button) return;
   const remaining = Math.ceil((resendCooldownUntil - Date.now()) / 1000);
   if (remaining > 0) {
     button.disabled = true;
@@ -667,7 +671,7 @@ function updateResendButton() {
 
 function setAuthBusy(busy) {
   authBusy = busy;
-  for (const button of $("authForm").querySelectorAll("button")) button.disabled = busy;
+  for (const button of $("authForm")?.querySelectorAll("button") || []) button.disabled = busy;
 }
 
 async function handleAuthSubmit(event) {
@@ -820,6 +824,59 @@ async function handleLogout() {
   }
 }
 
+
+/* ---------- Account modal (homepage) ---------- */
+let accountReturnFocus = null;
+function openAccountModal() {
+  const modal = $("accountModal");
+  if (!modal) { window.location.href = "index.html#account"; return; }
+  if (!modal.classList.contains("hidden")) return;
+  accountReturnFocus = document.activeElement;
+  modal.classList.remove("hidden");
+  document.body.classList.add("modal-open");
+  if (window.location.hash !== "#account") history.pushState(null, "", "#account");
+  const dialog = $("account");
+  const first = dialog?.querySelector("input,select,textarea,button:not([disabled])");
+  (first || dialog)?.focus();
+}
+function closeAccountModal() {
+  const modal = $("accountModal");
+  if (!modal || modal.classList.contains("hidden")) return;
+  modal.classList.add("hidden");
+  document.body.classList.remove("modal-open");
+  if (window.location.hash === "#account") history.pushState(null, "", window.location.pathname + window.location.search);
+  accountReturnFocus?.focus?.();
+}
+function wireAccountModal() {
+  const modal = $("accountModal");
+  if (!modal) return;
+  for (const link of document.querySelectorAll('a[href="#account"]')) {
+    link.addEventListener("click", (event) => {
+      if (link.id === "heroAuthCta" && user) return; // signed-in CTA goes to pipeline.html
+      event.preventDefault();
+      openAccountModal();
+    });
+  }
+  $("accountClose")?.addEventListener("click", closeAccountModal);
+  modal.querySelector("[data-account-close]")?.addEventListener("click", closeAccountModal);
+  document.addEventListener("keydown", (event) => {
+    if (modal.classList.contains("hidden")) return;
+    if (event.key === "Escape") { event.preventDefault(); closeAccountModal(); return; }
+    if (event.key !== "Tab") return;
+    const focusable = [...modal.querySelectorAll('a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])')]
+      .filter((node) => node.offsetParent !== null);
+    if (!focusable.length) return;
+    const first = focusable[0], last = focusable[focusable.length - 1];
+    if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
+    else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
+  });
+  window.addEventListener("hashchange", () => {
+    if (window.location.hash === "#account") openAccountModal();
+    else closeAccountModal();
+  });
+  if (window.location.hash === "#account") openAccountModal();
+}
+
 /* ---------- Wiring ---------- */
 function wireEvents() {
   $("heroSearch")?.addEventListener("submit", (event) => {
@@ -839,20 +896,20 @@ function wireEvents() {
     });
   }
 
-  $("sortSelect").addEventListener("change", renderCards);
-  $("profileForm").addEventListener("submit", handleProfileSubmit);
-  $("clearProfile").addEventListener("click", () => {
+  $("sortSelect")?.addEventListener("change", renderCards);
+  $("profileForm")?.addEventListener("submit", handleProfileSubmit);
+  $("clearProfile")?.addEventListener("click", () => {
     localStorage.removeItem("radar-profile-local");
     profile = { ...profile, age: null, nationality: "" };
     fillProfileForm(); renderCards();
     $("profileMsg").textContent = "مُسحت بيانات الجهاز. بيانات الحساب المحفوظة لم تُحذف.";
   });
-  $("cards").addEventListener("click", (event) => {
+  $("cards")?.addEventListener("click", (event) => {
     const button = event.target.closest("[data-add]");
     if (!button || button.disabled) return;
     addPipeline(Number(button.dataset.add), button);
   });
-  $("cards").addEventListener("change", (event) => {
+  $("cards")?.addEventListener("change", (event) => {
     if (event.target.matches("[data-document-check]")) {
       setDocDone(event.target.dataset.documentCheck, event.target.checked);
     }
@@ -868,12 +925,12 @@ function wireEvents() {
       renderCompare();
     }
   });
-  $("cards").addEventListener("submit", async (event) => {
+  $("cards")?.addEventListener("submit", async (event) => {
     const form = event.target.closest("[data-report-scholarship]");
     if (!form) return;
     event.preventDefault();
     const msg = form.querySelector(".msg");
-    if (!user || !sb) { setAuthMessage("سجّل الدخول أولًا لإرسال بلاغ."); window.location.hash = "account"; return; }
+    if (!user || !sb) { setAuthMessage("سجّل الدخول أولًا لإرسال بلاغ."); openAccountModal(); return; }
     const button = form.querySelector("button[type=submit]"); button.disabled = true;
     const { error } = await sb.from("reports").insert({
       user_id: user.id,
@@ -885,12 +942,12 @@ function wireEvents() {
     if (error) { console.error(error); msg.textContent = "تعذر إرسال البلاغ الآن."; return; }
     form.reset(); msg.textContent = "وصل بلاغك، شكرًا. سنراجعه مقابل المصدر الرسمي.";
   });
-  $("pipelineCards").addEventListener("change", (event) => {
+  $("pipelineCards")?.addEventListener("change", (event) => {
     if (event.target.matches("[data-document-check]")) {
       setDocDone(event.target.dataset.documentCheck, event.target.checked);
     }
   });
-  $("pipelineCards").addEventListener("submit", async (event) => {
+  $("pipelineCards")?.addEventListener("submit", async (event) => {
     const form = event.target.closest("[data-pipeline-cycle]");
     if (!form || !user || !sb) return;
     event.preventDefault();
@@ -903,23 +960,23 @@ function wireEvents() {
     msg.textContent = "حُفظت المرحلة والخطوة التالية.";
     await loadPipeline();
   });
-  $("pipelineCards").addEventListener("click", async (event) => {
+  $("pipelineCards")?.addEventListener("click", async (event) => {
     const button = event.target.closest("[data-remove-pipeline]");
     if (!button || !user || !sb) return;
     button.disabled = true;
     const { error } = await sb.from("pipeline").delete().eq("user_id", user.id).eq("cycle_id", Number(button.dataset.removePipeline));
-    if (error) { console.error(error); button.disabled = false; $("pipelineMsg").textContent = "تعذر إلغاء المتابعة الآن."; return; }
+    if (error) { console.error(error); button.disabled = false; if ($("pipelineMsg")) $("pipelineMsg").textContent = "تعذر إلغاء المتابعة الآن."; return; }
     await loadPipeline();
   });
 
-  $("authForm").addEventListener("submit", handleAuthSubmit);
-  $("forgotPassword").addEventListener("click", handleForgotPassword);
-  $("resendConfirmation").addEventListener("click", handleResendConfirmation);
-  $("resetForm").addEventListener("submit", handleResetSubmit);
-  $("logout").addEventListener("click", handleLogout);
+  $("authForm")?.addEventListener("submit", handleAuthSubmit);
+  $("forgotPassword")?.addEventListener("click", handleForgotPassword);
+  $("resendConfirmation")?.addEventListener("click", handleResendConfirmation);
+  $("resetForm")?.addEventListener("submit", handleResetSubmit);
+  $("logout")?.addEventListener("click", handleLogout);
 
   // Correct password-manager hint for the action the user is about to take.
-  for (const button of $("authForm").querySelectorAll("[data-mode]")) {
+  for (const button of $("authForm")?.querySelectorAll("[data-mode]") || []) {
     const hint = () => {
       $("password").autocomplete = button.dataset.mode === "signup" ? "new-password" : "current-password";
     };
@@ -934,6 +991,7 @@ function init() {
   documentChecks = readLocal("radar-document-checks", {});
   migrateDocumentChecks();
   wireEvents();
+  wireAccountModal();
   fillProfileForm();
   renderAuth();
   renderCompare();
@@ -947,15 +1005,15 @@ function init() {
   sb.auth.onAuthStateChange((event, session) => {
     user = session?.user || null;
     if (event === "PASSWORD_RECOVERY") {
-      $("resetForm").classList.remove("hidden");
+      $("resetForm")?.classList.remove("hidden");
       setAuthMessage("عيّن كلمة سر جديدة لحسابك.");
-      window.location.hash = "account";
+      openAccountModal();
     } else if (event === "SIGNED_OUT") {
       pendingConfirmationEmail = "";
       hideCheckEmail();
     }
     renderAuth();
-    if (event === "PASSWORD_RECOVERY") $("resetForm").classList.remove("hidden");
+    if (event === "PASSWORD_RECOVERY") $("resetForm")?.classList.remove("hidden");
     // Defer data calls out of the auth callback to avoid client deadlocks.
     window.setTimeout(() => { loadProfile(); loadPipeline(); }, 0);
   });
@@ -1012,7 +1070,7 @@ function renderCalendar() {
     return;
   }
   if (!lastPipeline?.data?.length) {
-    box.replaceChildren(emptyState("تقويمك فارغ بعد", "تابع منحة من الأعلى، وستظهر مواعيدها هنا شهرًا بشهر."));
+    box.replaceChildren(emptyState("تقويمك فارغ بعد", "تابع منحة من صفحة المنح، وستظهر مواعيدها هنا شهرًا بشهر."));
     return;
   }
   if (!calendarView) calendarView = window.matchMedia("(max-width: 700px)").matches ? "upcoming" : "month";

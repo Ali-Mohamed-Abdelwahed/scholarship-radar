@@ -72,7 +72,10 @@ async function load(){
     const label = el("label","");
     const check = document.createElement("input"); check.type="checkbox";
     check.checked = docDone(tag);
-    check.addEventListener("change",()=>{ checks[tag]=check.checked; saveChecks(); paint(); });
+    check.addEventListener("change",()=>{ checks[tag]=check.checked; saveChecks(); paint();
+      const step=document.querySelector(`[data-timeline-tag="${CSS.escape(tag)}"]`);
+      if(step){ step.classList.toggle("done",check.checked); const st=step.querySelector(".timeline-step-status"); if(st) st.textContent=check.checked?"✓ جاهز":(step.classList.contains("late")?"فات موعد بدئه المقترح":"قادم"); }
+    });
     const text = el("span","", guide ? `${guide.name} · ${req.name}` : req.name);
     const due = cycle && (cycle.closes_at_effective||cycle.closes_on)
       ? new Date(new Date(cycle.closes_at_effective||cycle.closes_on).getTime() - Number(req.lead_days||0)*864e5) : null;
@@ -113,7 +116,7 @@ async function load(){
     const starts = tags.map((tag) => {
       const req = reqByTag.get(tag) || { name: tag, lead_days: 0 };
       const guide = (window.REQUIREMENT_GUIDES||{})[tag];
-      return { tag, name: guide?.name || req.name, at: deadline - Number(req.lead_days||0)*864e5 };
+      return { tag, name: guide?.name || req.name, english: req.name || tag, at: deadline - Number(req.lead_days||0)*864e5 };
     }).sort((a,b)=>a.at-b.at);
     const from = Math.min(now, starts[0].at);
     const span = Math.max(deadline - from, 864e5);
@@ -133,16 +136,36 @@ async function load(){
       dot.title = `${st.name} · ابدأ ${dateFmt(st.at)}`;
       track.append(dot);
     }
-    timeline.append(track);
+    const desktop = el("div","timeline-desktop");
+    desktop.append(track);
     const legend = el("div","timeline-legend");
     legend.append(el("span","","اليوم"), el("span","",`الإغلاق: ${dateFmt(deadline)}`));
-    timeline.append(legend);
+    desktop.append(legend);
     const list = el("ul","timeline-list");
     for (const st of starts) {
       const li = el("li","",`${st.name} — ابدأ ${dateFmt(st.at)}${docDone(st.tag) ? " ✓ جاهز" : st.at < now ? " · فات موعد بدئه المقترح" : ""}`);
       list.append(li);
     }
-    timeline.append(list);
+    desktop.append(list);
+    timeline.append(desktop);
+    // Mobile: fully vertical dated steps (today + documents + closing)
+    const vertical = el("ol","timeline-vertical");
+    const steps = [
+      { at: now, kind: "today", title: "اليوم", detail: dateFmt(now), status: "أنت هنا" },
+      ...starts.map((st) => ({ at: st.at, kind: "doc", tag: st.tag,
+        title: `${st.name} · ${st.english}`,
+        detail: `ابدأ التجهيز: ${dateFmt(st.at)}`,
+        status: docDone(st.tag) ? "✓ جاهز" : st.at < now ? "فات موعد بدئه المقترح" : "قادم" })),
+      { at: deadline, kind: "closing", title: "إغلاق التقديم", detail: dateFmt(deadline), status: "الموعد النهائي" },
+    ].sort((a,b)=>a.at-b.at);
+    for (const step of steps) {
+      const li = el("li",`timeline-step ${step.kind}` + (step.tag && docDone(step.tag) ? " done" : step.tag && step.at < now ? " late" : ""));
+      if (step.tag) li.dataset.timelineTag = step.tag;
+      li.append(el("span","timeline-step-dot"), el("strong","",step.title),
+        el("span","timeline-step-date",step.detail), el("span","timeline-step-status",step.status));
+      vertical.append(li);
+    }
+    timeline.append(vertical);
   }
   // Private notes (this device only for now; no account column yet)
   const notes = el("section","card");
