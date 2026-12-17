@@ -85,7 +85,47 @@ async function load(){
         foot.append(a);
       } }catch{}
   }
+  // Visual timeline: today -> deadline, with a marker per document start date
+  let timeline = null;
+  const deadlineRaw = cycle?.closes_at_effective || cycle?.closes_on;
+  if (deadlineRaw && tags.length) {
+    const deadline = new Date(deadlineRaw).getTime();
+    const now = Date.now();
+    const starts = tags.map((tag) => {
+      const req = reqByTag.get(tag) || { name: tag, lead_days: 0 };
+      const guide = (window.REQUIREMENT_GUIDES||{})[tag];
+      return { tag, name: guide?.name || req.name, at: deadline - Number(req.lead_days||0)*864e5 };
+    }).sort((a,b)=>a.at-b.at);
+    const from = Math.min(now, starts[0].at);
+    const span = Math.max(deadline - from, 864e5);
+    timeline = el("section","card");
+    timeline.append(el("h2","","الخط الزمني للتجهيز"));
+    timeline.append(el("p","muted","كل علامة هي اليوم المقترح لبدء تجهيز مستند، والنهاية هي موعد الإغلاق."));
+    const track = el("div","timeline");
+    const fill = el("i","timeline-fill");
+    fill.style.width = Math.min(100, Math.max(0,(now-from)/span*100)) + "%";
+    track.append(fill);
+    const today = el("span","timeline-today"); today.style.insetInlineStart = Math.min(100,Math.max(0,(now-from)/span*100)) + "%";
+    today.title = "اليوم";
+    track.append(today);
+    for (const st of starts) {
+      const dot = el("span","timeline-dot" + (checks[`${s.id}:${st.tag}`] ? " done" : st.at < now ? " late" : ""));
+      dot.style.insetInlineStart = Math.min(100,Math.max(0,(st.at-from)/span*100)) + "%";
+      dot.title = `${st.name} · ابدأ ${dateFmt(st.at)}`;
+      track.append(dot);
+    }
+    timeline.append(track);
+    const legend = el("div","timeline-legend");
+    legend.append(el("span","","اليوم"), el("span","",`الإغلاق: ${dateFmt(deadline)}`));
+    timeline.append(legend);
+    const list = el("ul","timeline-list");
+    for (const st of starts) {
+      const li = el("li","",`${st.name} — ابدأ ${dateFmt(st.at)}${checks[`${s.id}:${st.tag}`] ? " ✓ جاهز" : st.at < now ? " · فات موعد بدئه المقترح" : ""}`);
+      list.append(li);
+    }
+    timeline.append(list);
+  }
   paint();
-  box.replaceChildren(hero,progress,prep,foot);
+  box.replaceChildren(hero,progress,...(timeline?[timeline]:[]),prep,foot);
 }
 load();
