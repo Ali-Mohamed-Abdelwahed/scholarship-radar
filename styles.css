@@ -526,11 +526,13 @@ details.service-box summary{min-height:44px;display:flex;align-items:center}
 .compare-hint{color:var(--muted);font-size:14px;margin:12px 0 0}
 .compare-scroll{overflow-x:auto;border:1px solid var(--line);border-radius:16px;background:#fff;
   box-shadow:var(--shadow);margin:12px 0 40px}
-.compare-table{border-collapse:separate;border-spacing:0;min-width:900px;width:100%;border:0}
-.compare-table th,.compare-table td{border:0;border-bottom:1px solid #E5EAE6;padding:14px;font-size:14px;line-height:1.7}
+.wrap.detail-wrap.compare-wrap{max-width:1180px;width:100%;padding-inline:16px}
+.compare-table{border-collapse:separate;border-spacing:0;min-width:0;width:100%;border:0;table-layout:fixed}
+.compare-table th,.compare-table td{border:0;border-bottom:1px solid #E5EAE6;padding:14px;font-size:14px;line-height:1.7;overflow-wrap:anywhere;word-break:break-word}
+@media (max-width:700px){.compare-table{min-width:760px}}
 .compare-table thead th{position:sticky;top:0;z-index:3;background:var(--forest);color:#fff;padding:16px}
 .compare-table th:first-child,.compare-table td:first-child{position:sticky;right:0;z-index:2;
-  width:170px;min-width:170px;background:var(--sage)}
+  width:150px;min-width:150px;background:var(--sage)}
 .compare-table thead th:first-child{z-index:4;background:var(--forest)}
 .compare-table .compare-label{font-weight:600;color:var(--ink)}
 /* Mini header + legal */
