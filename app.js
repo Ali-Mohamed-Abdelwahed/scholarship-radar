@@ -29,6 +29,8 @@ let pipelineByCycle = new Map();
 let profile = {};
 let compareIds = new Set();
 let documentChecks = {};
+let lastPipeline = null; // { data, byCycle } for calendar refresh
+let calendarCursor = null; // Date at first day of shown month
 let allScholarships = [];
 let activeFilter = "";
 let scholarshipsLoaded = false;
@@ -76,6 +78,30 @@ function readLocal(key, fallback) {
 }
 function writeLocal(key, value) {
   try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* private mode */ }
+}
+/* Shared documents: a document type (tag) checked once counts as ready in
+   every scholarship that asks for it. Old per-scholarship keys
+   ("<scholarshipId>:<tag>") are migrated to tag keys and removed. */
+function migrateDocumentChecks() {
+  let changed = false;
+  for (const key of Object.keys(documentChecks)) {
+    const sep = key.indexOf(":");
+    if (sep > 0) {
+      const tag = key.slice(sep + 1);
+      if (documentChecks[key]) documentChecks[tag] = true;
+      delete documentChecks[key];
+      changed = true;
+    }
+  }
+  if (changed) writeLocal("radar-document-checks", documentChecks);
+}
+function docDone(tag) { return Boolean(documentChecks[tag]); }
+function setDocDone(tag, done) {
+  documentChecks[tag] = done;
+  writeLocal("radar-document-checks", documentChecks);
+  for (const box of document.querySelectorAll("[data-document-check]")) {
+    if (box.dataset.documentCheck === tag) box.checked = done;
+  }
 }
 function normalized(value) {
   return String(value || "").toLowerCase().replace(/[إأآ]/g, "ا").replace(/ى/g, "ي").replace(/ة/g, "ه").trim();
@@ -322,12 +348,11 @@ function renderScholarship(s) {
     const list = el("ul", "checklist");
     for (const tag of tags) {
       const req = requirementsByTag.get(tag) || { name: tag, lead_days: 0 };
-      const key = `${s.id}:${tag}`;
       const item = el("li"); const label = el("label");
-      const check = document.createElement("input"); check.type = "checkbox"; check.checked = Boolean(documentChecks[key]); check.dataset.documentCheck = key;
+      const check = document.createElement("input"); check.type = "checkbox"; check.checked = docDone(tag); check.dataset.documentCheck = tag;
       const guide = (window.REQUIREMENT_GUIDES||{})[tag]; const text = el("span", "", guide ? `${guide.name} · ${req.name}` : (req.name || tag));
       const due = deadlineOf(cycle) ? new Date(deadlineOf(cycle).getTime() - Number(req.lead_days || 0) * 864e5) : null;
-      text.append(el("small", "", `ابدأ قبل الموعد بـ${req.lead_days || 0} يوم${due ? ` · تاريخ مقترح: ${dateFmt(due)}` : ""} · الحفظ على الجهاز`));
+      text.append(el("small", "", `ابدأ قبل الموعد بـ${req.lead_days || 0} يوم${due ? ` · تاريخ مقترح: ${dateFmt(due)}` : ""} · إذا جهزته مرة يُحسب جاهزًا في كل المنح`));
       label.append(check, text); item.append(label); list.append(item);
     }
     docsBox.append(list);
@@ -366,6 +391,14 @@ function renderScholarship(s) {
 function renderCompare() {
   const box = $("compareCards");
   const selected = allScholarships.filter((s) => compareIds.has(Number(s.id)));
+  const fullLink = $("compareFullLink");
+  if (fullLink) {
+    if (selected.length) {
+      const a = el("a", "btn btn-gold", "افتح صفحة المقارنة الكاملة ←");
+      a.href = `compare.html?ids=${selected.map((s) => encodeURIComponent(s.id)).join(",")}`;
+      fullLink.replaceChildren(a);
+    } else fullLink.replaceChildren();
+  }
   if (!selected.length) { box.replaceChildren(emptyState("لم تختر منحًا للمقارنة بعد", "فعّل «قارن» في بطاقتين أو ثلاث.")); return; }
   box.replaceChildren(...selected.map((s) => {
     const cycle = firstCycle(s); const card = el("article", "compare-card");
@@ -409,6 +442,8 @@ async function addPipeline(cycleId, button) {
 /* ---------- Pipeline ---------- */
 function clearPipeline(message) {
   pipelineByCycle = new Map();
+  lastPipeline = null;
+  renderCalendar();
   $("pipelineCards").replaceChildren();
   $("pipelineCards").removeAttribute("aria-busy");
   $("pipelineMsg").textContent = message || "";
@@ -434,6 +469,8 @@ async function loadPipeline() {
     $("pipelineMsg").textContent = "";
     if (!data?.length) {
       pipelineByCycle = new Map();
+      lastPipeline = null;
+      renderCalendar();
       cards.replaceChildren(
         emptyState("قائمتك فارغة بعد", "اختر منحة من الأعلى واضغط «تابع هذه المنحة» لتبدأ مسارك.")
       );
@@ -442,7 +479,8 @@ async function loadPipeline() {
     pipelineByCycle = new Map(data.map((entry) => [Number(entry.cycle_id), entry]));
     const byCycle = new Map();
     for (const s of allScholarships) for (const cycle of cyclesByScholarship.get(s.id) || []) byCycle.set(Number(cycle.id), { scholarship: s, cycle });
-    renderOverview(data, byCycle);
+    lastPipeline = { data, byCycle };
+    renderCalendar();
     cards.replaceChildren(...data.map((entry) => {
       const found = byCycle.get(Number(entry.cycle_id));
       const article = el("article", "scholarship");
@@ -478,9 +516,8 @@ async function loadPipeline() {
           const list = el("ul", "checklist");
           for (const tag of tags) {
             const req = requirementsByTag.get(tag) || { name: tag, lead_days: 0 };
-            const key = `${s.id}:${tag}`;
             const item = el("li"); const label = el("label");
-            const check = document.createElement("input"); check.type = "checkbox"; check.checked = Boolean(documentChecks[key]); check.dataset.documentCheck = key;
+            const check = document.createElement("input"); check.type = "checkbox"; check.checked = docDone(tag); check.dataset.documentCheck = tag;
             const guide = (window.REQUIREMENT_GUIDES||{})[tag]; const text = el("span", "", guide ? `${guide.name} · ${req.name}` : (req.name || tag));
             const due = deadlineOf(cycle) ? new Date(deadlineOf(cycle).getTime() - Number(req.lead_days || 0) * 864e5) : null;
             text.append(el("small", "", `ابدأ قبل الموعد بـ${req.lead_days || 0} يوم${due ? ` · تاريخ مقترح: ${dateFmt(due)}` : ""}`));
@@ -804,8 +841,7 @@ function wireEvents() {
   });
   $("cards").addEventListener("change", (event) => {
     if (event.target.matches("[data-document-check]")) {
-      documentChecks[event.target.dataset.documentCheck] = event.target.checked;
-      writeLocal("radar-document-checks", documentChecks);
+      setDocDone(event.target.dataset.documentCheck, event.target.checked);
     }
     if (event.target.matches("[data-compare]")) {
       const id = Number(event.target.dataset.compare);
@@ -835,6 +871,11 @@ function wireEvents() {
     button.disabled = false;
     if (error) { console.error(error); msg.textContent = "تعذر إرسال البلاغ الآن."; return; }
     form.reset(); msg.textContent = "وصل بلاغك، شكرًا. سنراجعه مقابل المصدر الرسمي.";
+  });
+  $("pipelineCards").addEventListener("change", (event) => {
+    if (event.target.matches("[data-document-check]")) {
+      setDocDone(event.target.dataset.documentCheck, event.target.checked);
+    }
   });
   $("pipelineCards").addEventListener("submit", async (event) => {
     const form = event.target.closest("[data-pipeline-cycle]");
@@ -879,6 +920,7 @@ function init() {
   profile = readLocal("radar-profile-local", {});
   compareIds = new Set(readLocal("radar-compare", []).map(Number));
   documentChecks = readLocal("radar-document-checks", {});
+  migrateDocumentChecks();
   wireEvents();
   fillProfileForm();
   renderAuth();
@@ -926,32 +968,77 @@ init();
   tabSignup.addEventListener("click",()=>setMode("signup"));
 })();
 
-function renderOverview(data, byCycle) {
-  const box = $("pipelineOverview"); if (!box) return;
-  const rows = data.map((entry) => {
-    const found = byCycle.get(Number(entry.cycle_id));
+/* ---------- Deadlines calendar (saved scholarships only) ---------- */
+const MONTH_NAMES = ["يناير","فبراير","مارس","أبريل","مايو","يونيو","يوليو","أغسطس","سبتمبر","أكتوبر","نوفمبر","ديسمبر"];
+const DAY_NAMES = ["الأحد","الاثنين","الثلاثاء","الأربعاء","الخميس","الجمعة","السبت"];
+
+function pipelineEvents() {
+  const events = [];
+  if (!lastPipeline) return events;
+  for (const entry of lastPipeline.data) {
+    const found = lastPipeline.byCycle.get(Number(entry.cycle_id));
     const s = found?.scholarship, cycle = found?.cycle;
-    const tags = s ? (documentsByScholarship.get(s.id) || []) : [];
-    const done = tags.filter((t) => documentChecks[`${s.id}:${t}`]).length;
     const deadline = cycle ? deadlineOf(cycle) : null;
-    return { entry, s, cycle, tags, done, deadline };
-  }).sort((a,b) => (a.deadline||Infinity) - (b.deadline||Infinity));
-  const wrap = el("div", "card overview");
-  wrap.append(el("h3", "", "رؤية من بعيد: أين أنت في كل منحة؟"));
-  const table = el("div", "overview-rows");
-  for (const r of rows) {
-    const row = el("a", "overview-row");
-    if (r.s) row.href = `scholarship.html?id=${encodeURIComponent(r.s.id)}`;
-    const pct = r.tags.length ? Math.round(r.done / r.tags.length * 100) : 0;
-    row.append(el("strong", "", r.s?.name || "منحة محفوظة"));
-    row.append(el("span", "stage-chip", STAGE_LABELS[r.entry.stage] || r.entry.stage));
-    const meter = el("span", "meter mini"); const fill = el("i", ""); fill.style.width = pct + "%"; meter.append(fill);
-    row.append(meter);
-    row.append(el("span", "muted", r.tags.length ? `${r.done}/${r.tags.length} مستندات` : ""));
-    row.append(el("span", "muted", r.cycle ? countdownText(r.cycle) : ""));
-    row.append(el("span", "muted", r.entry.next_step ? `التالي: ${r.entry.next_step}` : ""));
-    table.append(row);
+    if (!s || !deadline) continue;
+    events.push({ at: deadline, kind: "close", s, label: `إغلاق التقديم: ${s.name}` });
+    for (const tag of documentsByScholarship.get(s.id) || []) {
+      const req = requirementsByTag.get(tag) || { name: tag, lead_days: 0 };
+      const guide = (window.REQUIREMENT_GUIDES || {})[tag];
+      const start = new Date(deadline.getTime() - Number(req.lead_days || 0) * 864e5);
+      events.push({ at: start, kind: "start", s, label: `ابدأ تجهيز ${guide?.name || req.name} — ${s.name}` });
+    }
   }
-  wrap.append(table);
+  return events;
+}
+
+function renderCalendar() {
+  const box = $("calendarBox");
+  if (!box) return;
+  if (!user) {
+    box.replaceChildren(emptyState("سجّل الدخول لترى تقويمك", "بعد تسجيل الدخول ومتابعة منحة، تظهر هنا مواعيد إغلاقها وبدء تجهيز مستنداتها."));
+    return;
+  }
+  if (!lastPipeline?.data?.length) {
+    box.replaceChildren(emptyState("تقويمك فارغ بعد", "تابع منحة من الأعلى، وستظهر مواعيدها هنا شهرًا بشهر."));
+    return;
+  }
+  const events = pipelineEvents();
+  if (!calendarCursor) {
+    const now = new Date();
+    calendarCursor = new Date(now.getFullYear(), now.getMonth(), 1);
+  }
+  const year = calendarCursor.getFullYear(), month = calendarCursor.getMonth();
+  const wrap = el("div", "card calendar-card");
+  const head = el("div", "calendar-head");
+  const prev = el("button", "btn btn-ghost", "→ الشهر السابق"); prev.type = "button";
+  const next = el("button", "btn btn-ghost", "الشهر التالي ←"); next.type = "button";
+  prev.addEventListener("click", () => { calendarCursor = new Date(year, month - 1, 1); renderCalendar(); });
+  next.addEventListener("click", () => { calendarCursor = new Date(year, month + 1, 1); renderCalendar(); });
+  head.append(prev, el("h3", "", `${MONTH_NAMES[month]} ${year}`), next);
+  wrap.append(head);
+  wrap.append(el("p", "muted", "علامة الإغلاق تعني آخر موعد للتقديم، وباقي العلامات هي أيام بدء تجهيز المستندات المقترحة. اضغط أي موعد لفتح صفحة المنحة."));
+
+  const grid = el("div", "calendar-grid");
+  for (const name of DAY_NAMES) grid.append(el("div", "calendar-dayname", name));
+  const firstOffset = new Date(year, month, 1).getDay();
+  const daysInMonth = new Date(year, month + 1, 0).getDate();
+  const today = new Date();
+  for (let i = 0; i < firstOffset; i++) grid.append(el("div", "calendar-cell empty"));
+  for (let day = 1; day <= daysInMonth; day++) {
+    const cell = el("div", "calendar-cell" +
+      (today.getFullYear() === year && today.getMonth() === month && today.getDate() === day ? " today" : ""));
+    cell.append(el("span", "calendar-num", String(day)));
+    for (const ev of events) {
+      if (ev.at.getFullYear() === year && ev.at.getMonth() === month && ev.at.getDate() === day) {
+        const a = el("a", "calendar-event " + ev.kind, ev.label);
+        a.href = `scholarship.html?id=${encodeURIComponent(ev.s.id)}`;
+        a.title = ev.label;
+        cell.append(a);
+      }
+    }
+    grid.append(cell);
+  }
+  wrap.append(grid);
   box.replaceChildren(wrap);
 }
+

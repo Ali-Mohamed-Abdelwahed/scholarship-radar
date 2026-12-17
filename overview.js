@@ -1,0 +1,228 @@
+"use strict";
+
+/* «رؤية عامة» standalone page: where the signed-in user stands in every
+   scholarship they follow, plus the rough weekly time estimate.
+   All DB/user data is rendered via textContent / DOM nodes, never innerHTML. */
+
+const cfg = window.RADAR_CONFIG || {};
+const configured = Boolean(
+  cfg.supabaseUrl &&
+  cfg.supabaseAnonKey &&
+  !String(cfg.supabaseAnonKey).startsWith("REPLACE_") &&
+  window.supabase &&
+  typeof window.supabase.createClient === "function"
+);
+const sb = configured ? window.supabase.createClient(cfg.supabaseUrl, cfg.supabaseAnonKey) : null;
+
+const $ = (id) => document.getElementById(id);
+const STAGE_LABELS = { interested: "مهتم", preparing: "أجهّز", applied: "قدّمت", result: "النتيجة" };
+const MONTH_NAMES = ["يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو", "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر"];
+
+function el(tag, className, text) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text !== undefined && text !== null) node.textContent = String(text);
+  return node;
+}
+
+/* Shared documents: a document type (tag) checked once counts as ready in
+   every scholarship that asks for it. Old per-scholarship keys
+   ("<scholarshipId>:<tag>") are migrated to tag keys and removed. */
+let documentChecks = {};
+try { documentChecks = JSON.parse(localStorage.getItem("radar-document-checks") || "{}") || {}; } catch { documentChecks = {}; }
+(function migrateDocumentChecks() {
+  let changed = false;
+  for (const key of Object.keys(documentChecks)) {
+    const sep = key.indexOf(":");
+    if (sep > 0) {
+      const tag = key.slice(sep + 1);
+      if (documentChecks[key]) documentChecks[tag] = true;
+      delete documentChecks[key];
+      changed = true;
+    }
+  }
+  if (changed) {
+    try { localStorage.setItem("radar-document-checks", JSON.stringify(documentChecks)); } catch { /* private mode */ }
+  }
+})();
+function docDone(tag) { return Boolean(documentChecks[tag]); }
+
+function deadlineOf(cycle) {
+  const value = cycle?.closes_at_effective || cycle?.closes_on;
+  const date = value ? new Date(value) : null;
+  return date && !Number.isNaN(date.getTime()) ? date : null;
+}
+function countdownText(cycle) {
+  const deadline = deadlineOf(cycle);
+  if (!deadline) return "الموعد غير معلن";
+  const ms = deadline.getTime() - Date.now();
+  if (ms < 0) return "انتهى موعد هذه الدورة";
+  const days = Math.floor(ms / 864e5);
+  const hours = Math.floor((ms % 864e5) / 36e5);
+  if (days > 0) return `متبقٍ ${days} يوم و${hours} ساعة`;
+  return `متبقٍ ${hours} ساعة فقط`;
+}
+
+function messageState(title, body, linkText, href) {
+  const box = el("div", "empty");
+  const mark = el("span", "empty-mark", "◎");
+  mark.setAttribute("aria-hidden", "true");
+  box.append(mark, el("strong", "", title), document.createTextNode(body));
+  if (linkText && href) {
+    const link = el("a", "btn btn-ghost detail-btn", linkText);
+    link.href = href;
+    box.append(document.createElement("br"), link);
+  }
+  return box;
+}
+
+/* ---------- Realistic time estimate (rough, shared documents counted once) ---------- */
+const DOC_HOURS = { language: 40, research_plan: 20, motivation: 10, recommendation: 6,
+  admission: 10, nomination: 10, apostille: 6, translation: 4,
+  transcript: 3, degree: 3, birth_certificate: 3, residence: 3, medical: 3,
+  photo: 3, passport: 3, cv: 3 };
+
+function timeEstimate(rows) {
+  const now = Date.now();
+  const byTag = new Map(); // tag -> earliest deadline among scholarships needing it
+  for (const r of rows) {
+    if (!r.s || !r.deadline) continue;
+    if (r.entry.stage === "applied" || r.entry.stage === "result") continue;
+    if (r.deadline.getTime() < now) continue;
+    for (const tag of r.tags) {
+      if (docDone(tag)) continue;
+      const prev = byTag.get(tag);
+      if (!prev || r.deadline < prev) byTag.set(tag, r.deadline);
+    }
+  }
+  if (!byTag.size) return null;
+  let weekly = 0, total = 0;
+  const byMonth = new Map();
+  for (const [tag, deadline] of byTag) {
+    const hours = DOC_HOURS[tag] ?? 3;
+    total += hours;
+    const weeks = Math.max((deadline.getTime() - now) / (7 * 864e5), 1);
+    weekly += hours / weeks;
+    const key = `${deadline.getFullYear()}-${deadline.getMonth()}`;
+    byMonth.set(key, (byMonth.get(key) || 0) + hours);
+  }
+  let busiest = null;
+  for (const [key, hours] of byMonth) {
+    if (!busiest || hours > busiest.hours) {
+      const [y, m] = key.split("-").map(Number);
+      busiest = { label: `${MONTH_NAMES[m]} ${y}`, hours };
+    }
+  }
+  const verdict = weekly <= 3 ? "الوضع مريح، الوقت يكفي بهدوء."
+    : weekly <= 7 ? "الوضع مشغول لكنه ممكن إذا بدأت الآن ولم تؤجل."
+    : "الوضع مزدحم جدًا؛ فكّر في تأجيل منحة أو البدء فورًا بأثقل المستندات.";
+  return { weekly, total, busiest, verdict };
+}
+
+function renderOverview(data, byCycle, documentsByScholarship) {
+  const box = $("pipelineOverview");
+  if (!box) return;
+  const rows = data.map((entry) => {
+    const found = byCycle.get(Number(entry.cycle_id));
+    const s = found?.scholarship, cycle = found?.cycle;
+    const tags = s ? (documentsByScholarship.get(s.id) || []) : [];
+    const done = tags.filter((t) => docDone(t)).length;
+    const deadline = cycle ? deadlineOf(cycle) : null;
+    return { entry, s, cycle, tags, done, deadline };
+  }).sort((a, b) => (a.deadline || Infinity) - (b.deadline || Infinity));
+  const wrap = el("div", "card overview");
+  const table = el("div", "overview-rows");
+  for (const r of rows) {
+    const row = el("a", "overview-row");
+    if (r.s) row.href = `scholarship.html?id=${encodeURIComponent(r.s.id)}`;
+    const pct = r.tags.length ? Math.round(r.done / r.tags.length * 100) : 0;
+    row.append(el("strong", "", r.s?.name || "منحة محفوظة"));
+    row.append(el("span", "stage-chip", STAGE_LABELS[r.entry.stage] || r.entry.stage));
+    const meter = el("span", "meter mini"); const fill = el("i", ""); fill.style.width = pct + "%"; meter.append(fill);
+    row.append(meter);
+    row.append(el("span", "muted", r.tags.length ? `${r.done}/${r.tags.length} مستندات` : ""));
+    row.append(el("span", "muted", r.cycle ? countdownText(r.cycle) : ""));
+    row.append(el("span", "muted", r.entry.next_step ? `التالي: ${r.entry.next_step}` : ""));
+    table.append(row);
+  }
+  wrap.append(table);
+  const estimate = timeEstimate(rows);
+  if (estimate) {
+    const est = el("div", "estimate");
+    est.append(el("h4", "", "كم ساعة تحتاج أسبوعيًا؟ (تقدير تقريبي)"));
+    est.append(el("p", "", `المستندات المتبقية تحتاج نحو ${Math.round(estimate.total)} ساعة تجهيز في المجمل، أي حوالي ${estimate.weekly.toFixed(1)} ساعة أسبوعيًا حتى مواعيد الإغلاق. ${estimate.verdict}`));
+    if (estimate.busiest) est.append(el("p", "muted", `أزحم شهر في خطتك: ${estimate.busiest.label}. المستند المشترك بين أكثر من منحة يُحسب مرة واحدة فقط.`));
+    wrap.append(est);
+  }
+  box.replaceChildren(wrap);
+}
+
+async function loadOverview() {
+  const box = $("pipelineOverview");
+  if (!box) return;
+  if (!sb) {
+    box.replaceChildren(messageState("البيانات غير مفعّلة بعد", "إعداد الاتصال لم يكتمل في هذه النسخة.", "العودة إلى القائمة الرئيسية", "index.html"));
+    return;
+  }
+  try {
+    const { data: sessionData, error: sessionError } = await sb.auth.getSession();
+    if (sessionError) throw sessionError;
+    const user = sessionData?.session?.user || null;
+    if (!user) {
+      box.replaceChildren(messageState(
+        "سجّل الدخول لترى رؤيتك العامة",
+        "بعد تسجيل الدخول ومتابعة منحة، تظهر هنا مرحلة كل منحة وتقدم مستنداتها وخطوتك التالية.",
+        "تسجيل الدخول من القائمة الرئيسية",
+        "index.html#authSection"
+      ));
+      return;
+    }
+    const [s, c, req, docs, pipeline] = await Promise.all([
+      sb.from("public_scholarships").select("*").order("name"),
+      sb.from("public_cycles").select("*").order("closes_on"),
+      sb.from("public_requirements").select("tag,name,lead_days,scope"),
+      sb.from("public_scholarship_documents").select("scholarship_id,requirement_tag"),
+      sb.from("pipeline").select("cycle_id,stage,next_step,next_due,updated_at").order("updated_at", { ascending: false }),
+    ]);
+    const failed = [s, c, req, docs, pipeline].find((res) => res.error);
+    if (failed) throw failed.error;
+    if (!pipeline.data?.length) {
+      box.replaceChildren(messageState(
+        "قائمتك فارغة بعد",
+        "اختر منحة من القائمة الرئيسية واضغط «تابع هذه المنحة»، وستظهر هنا رؤيتك العامة لكل منحك.",
+        "تصفح المنح في القائمة الرئيسية",
+        "index.html#scholarships"
+      ));
+      return;
+    }
+    const documentsByScholarship = new Map();
+    for (const doc of docs.data || []) {
+      const list = documentsByScholarship.get(doc.scholarship_id) || [];
+      list.push(doc.requirement_tag);
+      documentsByScholarship.set(doc.scholarship_id, list);
+    }
+    const cyclesByScholarship = new Map();
+    for (const cycle of c.data || []) {
+      const list = cyclesByScholarship.get(cycle.scholarship_id) || [];
+      list.push(cycle);
+      cyclesByScholarship.set(cycle.scholarship_id, list);
+    }
+    const byCycle = new Map();
+    for (const scholarship of s.data || []) {
+      for (const cycle of cyclesByScholarship.get(scholarship.id) || []) {
+        byCycle.set(Number(cycle.id), { scholarship, cycle });
+      }
+    }
+    renderOverview(pipeline.data, byCycle, documentsByScholarship);
+  } catch (error) {
+    console.error(error);
+    box.replaceChildren(messageState(
+      "تعذر تحميل الرؤية العامة",
+      "تحقق من اتصالك ثم حاول مرة أخرى.",
+      "العودة إلى القائمة الرئيسية",
+      "index.html"
+    ));
+  }
+}
+
+loadOverview();
