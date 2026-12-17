@@ -268,10 +268,10 @@ function renderCards() {
 function renderScholarship(s) {
   const cycle = firstCycle(s);
   const article = el("article", "scholarship");
-  const title = el("h3", "");
-  const titleLink = el("a", "scholarship-link", s.name || "منحة");
-  titleLink.href = `scholarship.html?id=${encodeURIComponent(s.id)}`;
-  title.append(titleLink); article.append(title);
+  article.append(el("h3", "", s.name || "منحة"));
+  const detailBtn = el("a", "btn btn-ghost detail-btn", "عرض تفاصيل المنحة ←");
+  detailBtn.href = `scholarship.html?id=${encodeURIComponent(s.id)}`;
+  article.append(detailBtn);
   const meta = [s.provider, s.country, s.level, s.fields].filter(Boolean).join(" · ");
   if (meta) article.append(el("p", "meta", meta));
   if (s.funding_coverage || s.funding_type) article.append(el("p", "", s.funding_coverage || s.funding_type));
@@ -446,6 +446,11 @@ async function loadPipeline() {
       const found = byCycle.get(Number(entry.cycle_id));
       const article = el("article", "scholarship");
       article.append(el("h3", "", found?.scholarship?.name || "منحة محفوظة في قائمتك"));
+      if (found?.scholarship) {
+        const detailBtn = el("a", "btn btn-ghost detail-btn", "عرض تفاصيل المنحة ←");
+        detailBtn.href = `scholarship.html?id=${encodeURIComponent(found.scholarship.id)}`;
+        article.append(detailBtn);
+      }
       if (found?.cycle) article.append(el("p", "countdown", `${countdownText(found.cycle)} · آخر موعد ${dateFmt(found.cycle.closes_at_effective || found.cycle.closes_on)}`));
       const controls = el("form", "pipeline-controls"); controls.dataset.pipelineCycle = String(entry.cycle_id);
       const stageLabel = el("label", "", "مرحلة المتابعة");

@@ -341,3 +341,6 @@ details.service-box summary{cursor:pointer;font-weight:700;color:var(--emerald)}
 .guide p{margin:4px 0}
 
 .scholarship-link{color:inherit;text-decoration:none}.scholarship-link:hover{color:var(--emerald);text-decoration:underline}
+
+.detail-btn{display:inline-block;margin:4px 0 10px;text-decoration:none}
+.scholarship{overflow:hidden;overflow-wrap:anywhere}
