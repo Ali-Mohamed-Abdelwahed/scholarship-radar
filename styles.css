@@ -377,3 +377,35 @@ input[type="date"]{font:inherit;color:var(--ink);background:#fff}
 .timeline-today{position:absolute;top:-7px;width:3px;height:28px;background:var(--gold);border-radius:2px;transform:translateX(50%)}
 .timeline-legend{display:flex;justify-content:space-between;color:var(--muted);font-size:13px}
 .timeline-list{margin:12px 0 0;padding-inline-start:20px;line-height:2}
+
+/* Notes, calendar, estimate, full comparison */
+.notes-area{width:100%;font:inherit;color:var(--ink);background:var(--ivory);border:1px solid var(--line);border-radius:12px;padding:13px 15px;resize:vertical;line-height:1.8}
+.notes-area:focus{border-color:var(--emerald);outline:2px solid var(--sage);outline-offset:1px}
+.estimate{margin-top:16px;background:#f4f8f6;border-inline-start:3px solid var(--violet);border-radius:10px;padding:12px 16px}
+.estimate h4{margin:0 0 4px;color:var(--forest)}
+.estimate p{margin:4px 0}
+.calendar-card{margin:14px 0}
+.calendar-head{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.calendar-head h3{font-size:22px}
+.calendar-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin-top:14px}
+.calendar-dayname{text-align:center;font-weight:700;color:var(--emerald);font-size:13.5px;padding:4px 0}
+.calendar-cell{min-height:92px;border:1px solid var(--line);border-radius:10px;padding:6px;background:#fff;display:flex;flex-direction:column;gap:4px;overflow:hidden}
+.calendar-cell.empty{background:transparent;border-color:transparent}
+.calendar-cell.today{border-color:var(--gold);box-shadow:inset 0 0 0 1px var(--gold)}
+.calendar-num{font-weight:700;color:var(--forest);font-size:14px}
+.calendar-cell.today .calendar-num{color:var(--gold)}
+.calendar-event{display:block;font-size:11.5px;line-height:1.5;text-decoration:none;border-radius:6px;padding:2px 6px;background:var(--sage);color:var(--forest)}
+.calendar-event.close{background:#f7e8e8;color:#8c2b2b;font-weight:700}
+.calendar-event:hover{text-decoration:underline}
+@media (max-width:900px){.calendar-cell{min-height:64px}.calendar-event{font-size:10px}}
+.compare-full-link{margin:16px 0}
+.compare-wrap{max-width:1080px}
+.compare-title{margin:16px 0 4px;color:var(--forest)}
+.compare-scroll{overflow-x:auto;margin:16px 0 40px}
+.compare-table{border-collapse:collapse;width:100%;background:#fff;border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.compare-table th,.compare-table td{border:1px solid var(--line);padding:13px 15px;text-align:start;vertical-align:top;line-height:1.8}
+.compare-table thead th{background:var(--forest);color:#fff;font-size:17px}
+.compare-table thead th a{color:#fff;text-decoration:none}
+.compare-table thead th a:hover{text-decoration:underline}
+.compare-table .compare-label{background:var(--sage);color:var(--forest);white-space:nowrap;width:170px}
+.compare-docs{margin:6px 0 0;padding-inline-start:18px}

@@ -8,6 +8,22 @@ const dateFmt = (v)=>{ if(!v) return "غير معلن"; const d=new Date(v); ret
 let checks = {};
 try { checks = JSON.parse(localStorage.getItem("radar-document-checks")||"{}"); } catch { checks = {}; }
 function saveChecks(){ try{localStorage.setItem("radar-document-checks",JSON.stringify(checks));}catch{} }
+/* Shared documents: a document type checked once counts in every scholarship.
+   Old per-scholarship keys ("<id>:<tag>") migrate to tag keys and are removed. */
+(function migrateChecks(){
+  let changed = false;
+  for (const key of Object.keys(checks)) {
+    const sep = key.indexOf(":");
+    if (sep > 0) {
+      const tag = key.slice(sep + 1);
+      if (checks[key]) checks[tag] = true;
+      delete checks[key];
+      changed = true;
+    }
+  }
+  if (changed) saveChecks();
+})();
+const docDone = (tag) => Boolean(checks[tag]);
 
 async function load(){
   const box = $("detail");
@@ -38,7 +54,7 @@ async function load(){
   hero.append(chips);
 
   const progress = el("section","card");
-  const doneCount = ()=>tags.filter(t=>checks[`${s.id}:${t}`]).length;
+  const doneCount = ()=>tags.filter(t=>docDone(t)).length;
   const head = el("div","row"); head.append(el("h2","","تقدمك في هذه المنحة"));
   const count = el("b",""); head.append(count);
   const meter = el("div","meter"); const fill = el("i",""); meter.append(fill);
@@ -47,7 +63,7 @@ async function load(){
 
   const prep = el("section","card");
   prep.append(el("h2","","كل ما تحتاج تجهيزه"));
-  prep.append(el("p","muted","علّم على كل مستند تنتهي منه، وسيتحدث تقدمك تلقائيًا. اضغط «تفاصيل أكثر» لشرح أي طلب."));
+  prep.append(el("p","muted","علّم على كل مستند تنتهي منه، وسيتحدث تقدمك تلقائيًا. المستند الذي تجهّزه مرة يُحسب جاهزًا في كل المنح التي تطلبه. اضغط «تفاصيل أكثر» لشرح أي طلب."));
   if(!tags.length) prep.append(el("p","","لم تُربط مستندات منظمة بهذه المنحة بعد؛ راجع المصدر الرسمي."));
   for(const tag of tags){
     const req = reqByTag.get(tag)||{name:tag,lead_days:0};
@@ -55,8 +71,8 @@ async function load(){
     const doc = el("div","doc");
     const label = el("label","");
     const check = document.createElement("input"); check.type="checkbox";
-    const key = `${s.id}:${tag}`; check.checked = Boolean(checks[key]);
-    check.addEventListener("change",()=>{ checks[key]=check.checked; saveChecks(); paint(); });
+    check.checked = docDone(tag);
+    check.addEventListener("change",()=>{ checks[tag]=check.checked; saveChecks(); paint(); });
     const text = el("span","", guide ? `${guide.name} · ${req.name}` : req.name);
     const due = cycle && (cycle.closes_at_effective||cycle.closes_on)
       ? new Date(new Date(cycle.closes_at_effective||cycle.closes_on).getTime() - Number(req.lead_days||0)*864e5) : null;
@@ -109,7 +125,7 @@ async function load(){
     today.title = "اليوم";
     track.append(today);
     for (const st of starts) {
-      const dot = el("span","timeline-dot" + (checks[`${s.id}:${st.tag}`] ? " done" : st.at < now ? " late" : ""));
+      const dot = el("span","timeline-dot" + (docDone(st.tag) ? " done" : st.at < now ? " late" : ""));
       dot.style.insetInlineStart = Math.min(100,Math.max(0,(st.at-from)/span*100)) + "%";
       dot.title = `${st.name} · ابدأ ${dateFmt(st.at)}`;
       track.append(dot);
@@ -120,12 +136,70 @@ async function load(){
     timeline.append(legend);
     const list = el("ul","timeline-list");
     for (const st of starts) {
-      const li = el("li","",`${st.name} — ابدأ ${dateFmt(st.at)}${checks[`${s.id}:${st.tag}`] ? " ✓ جاهز" : st.at < now ? " · فات موعد بدئه المقترح" : ""}`);
+      const li = el("li","",`${st.name} — ابدأ ${dateFmt(st.at)}${docDone(st.tag) ? " ✓ جاهز" : st.at < now ? " · فات موعد بدئه المقترح" : ""}`);
       list.append(li);
     }
     timeline.append(list);
   }
+  // Private notes (this device only for now; no account column yet)
+  const notes = el("section","card");
+  notes.append(el("h2","","ملاحظاتك الخاصة"));
+  notes.append(el("p","muted","اكتب ما تريد تذكّره عن هذه المنحة: روابط، أسماء، أفكار لخطاب الدافع. ملاحظاتك تُحفظ على هذا الجهاز فقط حاليًا، ولن تظهر على جهاز آخر."));
+  let allNotes = {};
+  try { allNotes = JSON.parse(localStorage.getItem("radar-notes")||"{}"); } catch { allNotes = {}; }
+  const noteArea = document.createElement("textarea");
+  noteArea.className = "notes-area"; noteArea.rows = 5; noteArea.maxLength = 5000;
+  noteArea.placeholder = "مثال: أطلب خطاب التوصية من دكتور… قبل نهاية الشهر";
+  noteArea.value = allNotes[s.id] || "";
+  const noteRow = el("div","row");
+  const noteSave = el("button","btn btn-gold","حفظ الملاحظات"); noteSave.type = "button";
+  const noteMsg = el("p","msg"); noteMsg.setAttribute("role","status");
+  noteSave.addEventListener("click",()=>{
+    allNotes[s.id] = noteArea.value;
+    try { localStorage.setItem("radar-notes", JSON.stringify(allNotes)); noteMsg.textContent = "حُفظت ملاحظاتك على هذا الجهاز."; }
+    catch { noteMsg.textContent = "تعذر الحفظ على هذا الجهاز."; }
+  });
+  noteRow.append(noteSave);
+  notes.append(noteArea, noteRow, noteMsg);
+
+  // Calendar export (.ics): closing date + document start dates, all-day events
+  let exportCard = null;
+  if (deadlineRaw) {
+    exportCard = el("section","card");
+    exportCard.append(el("h2","","مواعيدك في تقويمك"));
+    exportCard.append(el("p","muted","نزّل ملفًا فيه موعد إغلاق هذه المنحة وأيام بدء تجهيز كل مستند، وأضفه إلى تقويم هاتفك أو حاسوبك."));
+    const btn = el("button","btn btn-gold","أضف المواعيد إلى تقويمك"); btn.type = "button";
+    btn.addEventListener("click",()=>{
+      const deadline = new Date(deadlineRaw);
+      const esc = (t)=>String(t).replace(/\\/g,"\\\\").replace(/;/g,"\\;").replace(/,/g,"\\,").replace(/\n/g,"\\n");
+      const day = (d)=>`${d.getFullYear()}${String(d.getMonth()+1).padStart(2,"0")}${String(d.getDate()).padStart(2,"0")}`;
+      const stamp = new Date().toISOString().replace(/[-:]/g,"").split(".")[0] + "Z";
+      const events = [{ at: deadline, title: `إغلاق التقديم: ${s.name}` }];
+      for (const tag of tags) {
+        const req = reqByTag.get(tag) || { name: tag, lead_days: 0 };
+        const guide = (window.REQUIREMENT_GUIDES||{})[tag];
+        events.push({ at: new Date(deadline.getTime() - Number(req.lead_days||0)*864e5),
+          title: `ابدأ تجهيز ${guide?.name || req.name} — ${s.name}` });
+      }
+      const lines = ["BEGIN:VCALENDAR","VERSION:2.0","PRODID:-//Scholarship Radar//AR//EN","CALSCALE:GREGORIAN"];
+      events.forEach((ev,i)=>{
+        const end = new Date(ev.at.getTime() + 864e5);
+        lines.push("BEGIN:VEVENT", `UID:radar-${s.id}-${i}@scholarship-radar`, `DTSTAMP:${stamp}`,
+          `DTSTART;VALUE=DATE:${day(ev.at)}`, `DTEND;VALUE=DATE:${day(end)}`,
+          `SUMMARY:${esc(ev.title)}`, "END:VEVENT");
+      });
+      lines.push("END:VCALENDAR");
+      const blob = new Blob([lines.join("\r\n")], { type: "text/calendar;charset=utf-8" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = `scholarship-${s.id}-dates.ics`;
+      document.body.append(a); a.click(); a.remove();
+      setTimeout(()=>URL.revokeObjectURL(a.href), 4000);
+    });
+    exportCard.append(btn);
+  }
+
   paint();
-  box.replaceChildren(hero,progress,...(timeline?[timeline]:[]),prep,foot);
+  box.replaceChildren(hero,progress,...(timeline?[timeline]:[]),prep,...(exportCard?[exportCard]:[]),notes,foot);
 }
 load();
