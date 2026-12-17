@@ -459,6 +459,33 @@ async function loadPipeline() {
       row.append(save, remove);
       controls.append(stageLabel, nextLabel, dueLabel, row, el("p","msg"));
       article.append(controls);
+      if (found?.scholarship) {
+        const s = found.scholarship, cycle = found.cycle;
+        const prep = el("details", "service-box"); prep.open = entry.stage === "preparing";
+        prep.append(el("summary", "", "كل ما تحتاج تجهيزه لهذه المنحة"));
+        const tags = documentsByScholarship.get(s.id) || [];
+        if (!tags.length) prep.append(el("p", "", "لم تُربط مستندات منظمة بهذه المنحة بعد؛ راجع المصدر الرسمي."));
+        else {
+          const list = el("ul", "checklist");
+          for (const tag of tags) {
+            const req = requirementsByTag.get(tag) || { name: tag, lead_days: 0 };
+            const key = `${s.id}:${tag}`;
+            const item = el("li"); const label = el("label");
+            const check = document.createElement("input"); check.type = "checkbox"; check.checked = Boolean(documentChecks[key]); check.dataset.documentCheck = key;
+            const text = el("span", "", req.name || tag);
+            const due = deadlineOf(cycle) ? new Date(deadlineOf(cycle).getTime() - Number(req.lead_days || 0) * 864e5) : null;
+            text.append(el("small", "", `ابدأ قبل الموعد بـ${req.lead_days || 0} يوم${due ? ` · تاريخ مقترح: ${dateFmt(due)}` : ""}`));
+            label.append(check, text); item.append(label); list.append(item);
+          }
+          prep.append(list);
+        }
+        const elig = el("details", "service-box");
+        elig.append(el("summary", "", "أسباب وشروط الأهلية"));
+        const er = el("ul", "reason-list");
+        for (const reason of eligibilityReasons(s)) er.append(el("li", "", reason));
+        elig.append(er);
+        article.append(prep, elig);
+      }
       return article;
     }));
     renderCards();
