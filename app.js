@@ -462,7 +462,7 @@ async function loadPipeline() {
   try {
     const { data, error } = await sb
       .from("pipeline")
-      .select("cycle_id,stage,next_step,next_due,updated_at")
+      .select("cycle_id,stage,next_step,updated_at")
       .order("updated_at", { ascending: false });
     if (error) throw error;
     if (!user) return; // signed out while loading
@@ -498,8 +498,6 @@ async function loadPipeline() {
       stageLabel.append(stage);
       const nextLabel = el("label", "", "الخطوة التالية");
       const next = document.createElement("input"); next.type="text"; next.name="next_step"; next.maxLength=300; next.value=entry.next_step || ""; next.placeholder="مثال: تجهيز خطاب الدافع"; nextLabel.append(next);
-      const dueLabel = el("label", "", "موعد الخطوة التالية");
-      const due = document.createElement("input"); due.type="date"; due.name="next_due"; due.value=entry.next_due || ""; dueLabel.append(due);
       const row = el("div", "row");
       const save = el("button", "btn btn-gold", "حفظ المرحلة"); save.type="submit";
       const remove = el("button", "btn danger-btn", "إلغاء المتابعة"); remove.type="button"; remove.dataset.removePipeline=String(entry.cycle_id);
@@ -885,7 +883,6 @@ function wireEvents() {
     const { error } = await sb.from("pipeline").update({
       stage: form.elements.stage.value,
       next_step: form.elements.next_step.value.trim(),
-      next_due: form.elements.next_due.value || null,
     }).eq("user_id", user.id).eq("cycle_id", Number(form.dataset.pipelineCycle));
     if (error) { console.error(error); msg.textContent = "تعذر حفظ المرحلة. قد تحتاج صلاحية تحديث pipeline في قاعدة البيانات."; return; }
     msg.textContent = "حُفظت المرحلة والخطوة التالية.";
