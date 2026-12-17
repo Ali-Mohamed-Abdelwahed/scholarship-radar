@@ -442,6 +442,7 @@ async function loadPipeline() {
     pipelineByCycle = new Map(data.map((entry) => [Number(entry.cycle_id), entry]));
     const byCycle = new Map();
     for (const s of allScholarships) for (const cycle of cyclesByScholarship.get(s.id) || []) byCycle.set(Number(cycle.id), { scholarship: s, cycle });
+    renderOverview(data, byCycle);
     cards.replaceChildren(...data.map((entry) => {
       const found = byCycle.get(Number(entry.cycle_id));
       const article = el("article", "scholarship");
@@ -924,3 +925,33 @@ init();
   tabLogin.addEventListener("click",()=>setMode("login"));
   tabSignup.addEventListener("click",()=>setMode("signup"));
 })();
+
+function renderOverview(data, byCycle) {
+  const box = $("pipelineOverview"); if (!box) return;
+  const rows = data.map((entry) => {
+    const found = byCycle.get(Number(entry.cycle_id));
+    const s = found?.scholarship, cycle = found?.cycle;
+    const tags = s ? (documentsByScholarship.get(s.id) || []) : [];
+    const done = tags.filter((t) => documentChecks[`${s.id}:${t}`]).length;
+    const deadline = cycle ? deadlineOf(cycle) : null;
+    return { entry, s, cycle, tags, done, deadline };
+  }).sort((a,b) => (a.deadline||Infinity) - (b.deadline||Infinity));
+  const wrap = el("div", "card overview");
+  wrap.append(el("h3", "", "رؤية من بعيد: أين أنت في كل منحة؟"));
+  const table = el("div", "overview-rows");
+  for (const r of rows) {
+    const row = el("a", "overview-row");
+    if (r.s) row.href = `scholarship.html?id=${encodeURIComponent(r.s.id)}`;
+    const pct = r.tags.length ? Math.round(r.done / r.tags.length * 100) : 0;
+    row.append(el("strong", "", r.s?.name || "منحة محفوظة"));
+    row.append(el("span", "stage-chip", STAGE_LABELS[r.entry.stage] || r.entry.stage));
+    const meter = el("span", "meter mini"); const fill = el("i", ""); fill.style.width = pct + "%"; meter.append(fill);
+    row.append(meter);
+    row.append(el("span", "muted", r.tags.length ? `${r.done}/${r.tags.length} مستندات` : ""));
+    row.append(el("span", "muted", r.cycle ? countdownText(r.cycle) : ""));
+    row.append(el("span", "muted", r.entry.next_step ? `التالي: ${r.entry.next_step}` : ""));
+    table.append(row);
+  }
+  wrap.append(table);
+  box.replaceChildren(wrap);
+}

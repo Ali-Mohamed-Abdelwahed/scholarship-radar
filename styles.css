@@ -360,3 +360,11 @@ details.service-box summary{cursor:pointer;font-weight:700;color:var(--emerald)}
 
 /* Date inputs readable */
 input[type="date"]{font:inherit;color:var(--ink);background:#fff}
+
+.overview{margin:14px 0}
+.overview-rows{display:grid;gap:8px;margin-top:10px}
+.overview-row{display:grid;grid-template-columns:1.4fr auto 1fr auto auto;gap:12px;align-items:center;padding:12px;border:1px solid #e3e8e2;border-radius:12px;text-decoration:none;color:inherit;background:#fff}
+.overview-row:hover{border-color:var(--emerald)}
+.stage-chip{background:var(--sage);color:var(--emerald);font-weight:700;border-radius:999px;padding:4px 10px;font-size:13px}
+.meter.mini{height:8px;margin:0;min-width:90px}
+@media (max-width:900px){.overview-row{grid-template-columns:1fr auto}.overview-row .meter{grid-column:1/-1}}
