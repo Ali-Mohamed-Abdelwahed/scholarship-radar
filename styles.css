@@ -2,8 +2,8 @@
    Deep Forest #102C27 · Emerald #1C5144 · Muted Gold #C5A46D
    Warm Ivory #F6F4EE · Soft Sage #DCE8E1 */
 :root{
-  --forest:#102C27; --emerald:#1C5144; --gold:#C5A46D; --ivory:#F6F4EE; --sage:#DCE8E1;
-  --ink:#1d2b27; --muted:#5c6f68; --faint:#7d8f87; --line:#dde3da; --card:#fff;
+  --forest:#102C27; --emerald:#176B56; --gold:#B58B4C; --ivory:#F8F7F2; --sage:#E5F1EC; --blue:#326D9A; --violet:#6D5BD0;
+  --ink:#25332F; --muted:#68766F; --faint:#7d8f87; --line:#dde3da; --card:#fff;
   --radius:18px; --shadow:0 10px 34px rgba(16,44,39,.10);
   --font:"IBM Plex Sans Arabic","Segoe UI",system-ui,Tahoma,Arial,sans-serif;
 }
@@ -284,3 +284,25 @@ details.service-box summary{cursor:pointer;font-weight:700;color:var(--emerald)}
   .hero-cta{flex-direction:column}
   .hero-cta .btn{width:100%}
 }
+
+/* ChatGPT direction + motion + blue/violet accents Dec 17 */
+.scholarship{transition:transform .2s ease,box-shadow .2s ease,border-color .2s ease}
+.scholarship:hover{transform:translateY(-3px);border-color:#CDD8D1}
+.tag:nth-child(2n){background:#EAF3FA;color:var(--blue)}
+.tag:nth-child(3n){background:#EFEBFC;color:var(--violet)}
+.compatibility{background:linear-gradient(135deg,var(--sage),#EAF3FA 55%,#EFEBFC)}
+.meter i{background:linear-gradient(90deg,var(--emerald),var(--blue),var(--violet))}
+.step-num{background:linear-gradient(135deg,var(--emerald),var(--blue))}
+.steps li:nth-child(2) .step-num{background:linear-gradient(135deg,var(--blue),var(--violet))}
+.steps li:nth-child(3) .step-num{background:linear-gradient(135deg,var(--violet),var(--gold))}
+.blip{background:var(--blue);box-shadow:0 0 0 5px rgba(50,109,154,.2);animation:blip-pulse 2.6s ease-in-out infinite}
+.b2{background:var(--violet);box-shadow:0 0 0 5px rgba(109,91,208,.2);animation-delay:.8s}
+.b3{background:var(--gold);animation-delay:1.6s}
+@keyframes blip-pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.35)}}
+.pulse{animation:blip-pulse 2s ease-in-out infinite}
+.btn{transition:transform .15s ease,background .15s ease,box-shadow .15s ease}
+.btn:hover{box-shadow:0 6px 18px rgba(16,44,39,.16)}
+.trust-strip div:nth-child(2){border-top-color:var(--blue)}
+.trust-strip div:nth-child(3){border-top-color:var(--violet)}
+.trust-strip div:nth-child(4){border-top-color:var(--gold)}
+@media (prefers-reduced-motion:reduce){.blip,.pulse{animation:none}}
