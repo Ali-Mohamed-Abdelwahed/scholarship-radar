@@ -146,62 +146,7 @@
   <section id="account" class="account-zone" aria-labelledby="account-title">
     <p class="eyebrow">حسابك وملفك</p>
     <h2 id="account-title">حسابي وملفي الدراسي</h2>
-    <p class="section-note">تسجيل الدخول وملف التوافق في مكان واحد، حتى لا يقطعا تصفحك للمنح.</p>
-  <section id="authSection" class="auth-wrap" aria-labelledby="auth-title">
-    <div class="auth-side">
-      <p class="eyebrow">حسابك الشخصي</p>
-      <h2 id="auth-title">قائمتك وحدك تراها.</h2>
-      <p>كل مستخدم له حسابه وقائمته الخاصة. التسجيل بالبريد الإلكتروني مع رسالة تأكيد، ولا نطلب في النسخة التجريبية أي مستندات حساسة أو بيانات دفع.</p>
-      <ul class="auth-points">
-        <li>تأكيد بالبريد قبل أول دخول</li>
-        <li>عزل كامل بين حسابات المستخدمين</li>
-        <li>إلغاء المتابعة وحذف الحساب حقك</li>
-      </ul>
-    </div>
-    <div class="card auth-card">
-      <h2>حسابك في رادار المنح</h2>
-      <div class="auth-tabs" role="tablist">
-        <button type="button" id="tabLogin" class="auth-tab is-active">تسجيل الدخول</button>
-        <button type="button" id="tabSignup" class="auth-tab">إنشاء حساب جديد</button>
-      </div>
-      <p id="authMsg" class="msg" role="status" aria-live="polite"></p>
-      <form id="authForm" method="post">
-        <label for="email">البريد الإلكتروني
-          <input id="email" name="email" type="email" required autocomplete="email" inputmode="email" dir="ltr" placeholder="name@example.com">
-        </label>
-        <label for="password">كلمة السر
-          <input id="password" name="password" type="password" required minlength="8" autocomplete="current-password" dir="ltr" placeholder="8 أحرف على الأقل">
-        </label>
-        <label for="inviteCode" id="inviteCodeLabel" class="hidden">كود الدعوة (النسخة التجريبية بالدعوات)
-          <input id="inviteCode" name="inviteCode" type="text" autocomplete="off" dir="ltr" placeholder="ALPHA-XXXXXX">
-        </label>
-        <div class="row">
-          <button type="submit" id="authSubmit" data-mode="login" class="btn btn-gold">تسجيل الدخول</button>
-        </div>
-        <button type="button" id="forgotPassword" class="link-btn">نسيت كلمة السر؟</button>
-        <p class="fineprint">بإنشاء حسابك فأنت توافق على <a href="terms.html">الشروط</a> و<a href="privacy.html">سياسة الخصوصية</a> للنسخة التجريبية.</p>
-      </form>
-      <div id="checkEmail" class="check-email hidden" role="status">
-        <strong>تحقق من بريدك</strong>
-        <p id="checkEmailText"></p>
-        <button type="button" id="resendConfirmation" class="btn btn-ghost">إعادة إرسال رسالة التأكيد</button>
-      </div>
-      <form id="resetForm" class="hidden">
-        <h3>تعيين كلمة سر جديدة</h3>
-        <label for="newPassword">كلمة السر الجديدة
-          <input id="newPassword" name="new-password" type="password" required minlength="8" autocomplete="new-password" dir="ltr" placeholder="8 أحرف على الأقل">
-        </label>
-        <label for="confirmPassword">تأكيد كلمة السر الجديدة
-          <input id="confirmPassword" name="confirm-password" type="password" required minlength="8" autocomplete="new-password" dir="ltr" placeholder="أعد كتابتها">
-        </label>
-        <div class="row">
-          <button type="submit" class="btn btn-gold">حفظ كلمة السر الجديدة</button>
-        </div>
-      </form>
-      <button type="button" id="logout" class="btn btn-ghost hidden">تسجيل الخروج</button>
-    </div>
-  </section>
-
+    <p class="section-note">ملف التوافق أولًا، ثم حسابك في النهاية، حتى لا يقطعا تصفحك للمنح.</p>
   <section id="profile" class="card profile" aria-labelledby="profile-title">
     <p class="eyebrow">ملف التوافق</p>
     <h2 id="profile-title">عرّفنا بنفسك لنحسب توافق كل منحة</h2>
@@ -241,6 +186,61 @@
       </div>
       <p id="profileMsg" class="msg" role="status" aria-live="polite"></p>
     </form>
+  </section>
+
+  <section id="authSection" class="auth-wrap" aria-labelledby="auth-title">
+    <div class="auth-side">
+      <p class="eyebrow">حسابك الشخصي</p>
+      <h2 id="auth-title">قائمتك وحدك تراها.</h2>
+      <p>كل مستخدم له حسابه وقائمته الخاصة. التسجيل بالبريد الإلكتروني مع رسالة تأكيد، ولا نطلب في النسخة التجريبية أي مستندات حساسة أو بيانات دفع.</p>
+      <ul class="auth-points">
+        <li>تأكيد بالبريد قبل أول دخول</li>
+        <li>عزل كامل بين حسابات المستخدمين</li>
+        <li>إلغاء المتابعة وحذف الحساب حقك</li>
+      </ul>
+    </div>
+    <div class="card auth-card">
+      <h2 id="authCardTitle">حسابك في رادار المنح</h2>
+      <div id="authTabs" class="auth-tabs" role="tablist">
+        <button type="button" id="tabLogin" class="auth-tab is-active">تسجيل الدخول</button>
+        <button type="button" id="tabSignup" class="auth-tab">إنشاء حساب جديد</button>
+      </div>
+      <p id="authMsg" class="msg" role="status" aria-live="polite"></p>
+      <form id="authForm" method="post">
+        <label for="email">البريد الإلكتروني
+          <input id="email" name="email" type="email" required autocomplete="email" inputmode="email" dir="ltr" placeholder="name@example.com">
+        </label>
+        <label for="password">كلمة السر
+          <input id="password" name="password" type="password" required minlength="8" autocomplete="current-password" dir="ltr" placeholder="8 أحرف على الأقل">
+        </label>
+        <label for="inviteCode" id="inviteCodeLabel" class="hidden">كود الدعوة (النسخة التجريبية بالدعوات)
+          <input id="inviteCode" name="inviteCode" type="text" autocomplete="off" dir="ltr" placeholder="ALPHA-XXXXXX">
+        </label>
+        <div class="row">
+          <button type="submit" id="authSubmit" data-mode="login" class="btn btn-gold">تسجيل الدخول</button>
+        </div>
+        <button type="button" id="forgotPassword" class="link-btn">نسيت كلمة السر؟</button>
+        <p class="fineprint">بإنشاء حسابك فأنت توافق على <a href="terms.html">الشروط</a> و<a href="privacy.html">سياسة الخصوصية</a> للنسخة التجريبية.</p>
+      </form>
+      <div id="checkEmail" class="check-email hidden" role="status">
+        <strong>تحقق من بريدك</strong>
+        <p id="checkEmailText"></p>
+        <button type="button" id="resendConfirmation" class="btn btn-ghost">إعادة إرسال رسالة التأكيد</button>
+      </div>
+      <form id="resetForm" class="hidden">
+        <h3>تعيين كلمة سر جديدة</h3>
+        <label for="newPassword">كلمة السر الجديدة
+          <input id="newPassword" name="new-password" type="password" required minlength="8" autocomplete="new-password" dir="ltr" placeholder="8 أحرف على الأقل">
+        </label>
+        <label for="confirmPassword">تأكيد كلمة السر الجديدة
+          <input id="confirmPassword" name="confirm-password" type="password" required minlength="8" autocomplete="new-password" dir="ltr" placeholder="أعد كتابتها">
+        </label>
+        <div class="row">
+          <button type="submit" class="btn btn-gold">حفظ كلمة السر الجديدة</button>
+        </div>
+      </form>
+      <button type="button" id="logout" class="btn btn-ghost hidden">تسجيل الخروج</button>
+    </div>
   </section>
 
   </section>

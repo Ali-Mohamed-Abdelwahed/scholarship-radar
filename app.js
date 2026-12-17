@@ -616,6 +616,9 @@ async function handleProfileSubmit(event) {
 function renderAuth() {
   $("authBox").textContent = user?.email || "";
   $("authForm").classList.toggle("hidden", Boolean(user));
+  $("authTabs")?.classList.toggle("hidden", Boolean(user));
+  const authCardTitle = $("authCardTitle");
+  if (authCardTitle) authCardTitle.textContent = user ? "أنت مسجل الدخول" : "حسابك في رادار المنح";
   $("logout").classList.toggle("hidden", !user);
   const heroCta = $("heroAuthCta");
   if (heroCta) {
