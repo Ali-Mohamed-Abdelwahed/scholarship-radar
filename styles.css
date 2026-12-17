@@ -621,3 +621,19 @@ body.modal-open{overflow:hidden}
   .page-wrap{padding-bottom:96px}
   .detail-wrap{padding-bottom:96px}
 }
+
+/* Mobile repair after Ali phone screenshots Dec 17 */
+@media (max-width:700px){
+  main{overflow-x:clip}
+  .hero{margin-inline:-16px;width:auto;max-width:none;padding-inline:20px;overflow:hidden}
+  .hero>*{min-width:0;max-width:100%}
+  .hero h1,.lead{max-width:100%;overflow-wrap:break-word}
+  .badge{max-width:100%;white-space:normal;text-align:center}
+  .hero-search,.hero-cta,.chips{width:100%;max-width:100%}
+  .steps{gap:12px}
+  .steps li{display:grid;grid-template-columns:44px minmax(0,1fr);column-gap:14px;align-items:start;padding:18px}
+  .steps .step-num{grid-row:1 / span 2;width:40px;height:40px;margin:0}
+  .steps h3,.steps p{grid-column:2;min-width:0}
+  .bottom-nav{padding-inline:2px}
+  .bottom-nav a{font-size:12.5px;padding-inline:1px;white-space:nowrap}
+}
