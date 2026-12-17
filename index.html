@@ -29,6 +29,8 @@
     <a href="#pipeline">قائمتي</a>
     <a href="overview.html">رؤية عامة</a>
     <a href="#calendar">التقويم</a>
+    <a href="#compare">المقارنة</a>
+    <a href="#account">حسابي</a>
     <a href="terms.html">الشروط</a>
     <a href="privacy.html">الخصوصية</a>
   </nav>
@@ -55,19 +57,14 @@
       </div>
       <div class="hero-cta">
         <a class="btn btn-gold" href="#scholarships">استكشف المنح</a>
-        <a class="btn btn-ghost" id="heroAuthCta" href="#authSection">أنشئ حسابك مجانًا</a>
+        <a class="btn btn-ghost" id="heroAuthCta" href="#account">أنشئ حسابك مجانًا</a>
       </div>
-      <ul class="trust" aria-label="مبادئ النسخة التجريبية">
-        <li>مصدر رسمي لكل منحة</li>
-        <li>تاريخ آخر تحقق ظاهر</li>
-        <li>من دون دفع أو مستندات حساسة</li>
-      </ul>
-      <p class="fineprint">المعلومات إرشادية ولا تغني عن صفحة المنحة الرسمية، ولا نعد بالقبول.</p>
+      <p class="fineprint">تحقق دائمًا من المصدر الرسمي؛ المعلومات لا تضمن القبول.</p>
     </div>
     <div class="radar" aria-hidden="true">
       <div class="radar-rings"></div>
       <div class="radar-sweep"></div>
-      <span class="blip b1"></span><span class="blip b2"></span><span class="blip b3"></span>
+      <span class="blip b1"></span><span class="blip b2"></span>
       <div class="radar-core">◎</div>
       <div class="radar-card rc1"><strong>موعد مؤكد</strong><small>من المصدر الرسمي</small></div>
       <div class="radar-card rc2"><strong>خطوتك التالية</strong><small>في قائمتك الشخصية</small></div>
@@ -91,6 +88,65 @@
     </ol>
   </section>
 
+  <section class="profile-cta card" aria-label="ملفك الدراسي">
+    <div><h2>خصّص ملفك الدراسي</h2><p>املأ ما تعرفه فقط لتعرف مدى توافقك مع كل منحة، ويمكنك تعديله في أي وقت.</p></div>
+    <a class="btn btn-gold" href="#account">عدّل ملفك</a>
+  </section>
+
+  <section id="scholarships" class="section" aria-labelledby="scholarships-title">
+    <div class="section-head">
+      <div>
+        <p class="eyebrow">على الرادار الآن</p>
+        <h2 id="scholarships-title">المنح المتاحة</h2>
+      </div>
+      <p class="section-note">كل بطاقة تحمل مصدرها الرسمي وتاريخ آخر تحقق. الموعد «المتوقع» مبني على دورة سابقة ولم يُعلن رسميًا بعد.</p>
+    </div>
+    <div class="catalog-tools">
+      <label for="sortSelect">ترتيب المنح
+        <select id="sortSelect"><option value="deadline">الأقرب إغلاقًا</option><option value="compatibility">الأعلى توافقًا</option><option value="name">الاسم</option></select>
+      </label>
+      <p>اختر حتى 3 منح للمقارنة، واحفظ المنحة في قائمتك لمتابعة مرحلتها ومستنداتها.</p>
+    </div>
+    <p id="loadMsg" class="msg" role="status" aria-live="polite">جارٍ التحميل…</p>
+    <div id="cards" class="grid"></div>
+  </section>
+
+  <section id="compare" class="section" aria-labelledby="compare-title">
+    <div class="section-head"><div><p class="eyebrow">قرار أوضح</p><h2 id="compare-title">مقارنة المنح</h2></div>
+    <p class="section-note">قارن التوافق والتمويل والموعد والمستندات جنبًا إلى جنب. اختيارك للمقارنة محفوظ على هذا الجهاز.</p></div>
+    <div id="compareCards" class="compare-grid"></div>
+    <p id="compareFullLink" class="compare-full-link"></p>
+  </section>
+
+  <p class="alerts-note">تنبيهات البريد قبل الموعد مخطط لها وليست مفعّلة بعد؛ حاليًا ترى العد التنازلي ومواعيدك داخل الموقع والتقويم. <a href="terms.html">تفاصيل النسخة التجريبية</a></p>
+
+  <section id="pipeline" class="section" aria-labelledby="pipeline-title">
+    <div class="section-head">
+      <div>
+        <p class="eyebrow">مسارك الشخصي</p>
+        <h2 id="pipeline-title">قائمتي</h2>
+      </div>
+      <p class="section-note">المنح التي تتابعها ومرحلة كل واحدة: مهتم، أجهّز، قدّمت، ثم النتيجة. <a href="overview.html">افتح رؤية عامة</a></p>
+    </div>
+    <p id="pipelineMsg" class="msg" role="status" aria-live="polite">سجّل الدخول لعرض المنح التي تتابعها.</p>
+    <div id="pipelineCards" class="grid"></div>
+  </section>
+
+  <section id="calendar" class="section" aria-labelledby="calendar-title">
+    <div class="section-head">
+      <div>
+        <p class="eyebrow">مواعيدك في مكان واحد</p>
+        <h2 id="calendar-title">تقويم المواعيد</h2>
+      </div>
+      <p class="section-note">مواعيد إغلاق منحك المحفوظة وأيام بدء تجهيز مستنداتها، شهرًا بشهر.</p>
+    </div>
+    <div id="calendarBox"></div>
+  </section>
+
+  <section id="account" class="account-zone" aria-labelledby="account-title">
+    <p class="eyebrow">حسابك وملفك</p>
+    <h2 id="account-title">حسابي وملفي الدراسي</h2>
+    <p class="section-note">تسجيل الدخول وملف التوافق في مكان واحد، حتى لا يقطعا تصفحك للمنح.</p>
   <section id="authSection" class="auth-wrap" aria-labelledby="auth-title">
     <div class="auth-side">
       <p class="eyebrow">حسابك الشخصي</p>
@@ -187,58 +243,6 @@
     </form>
   </section>
 
-  <section id="scholarships" class="section" aria-labelledby="scholarships-title">
-    <div class="section-head">
-      <div>
-        <p class="eyebrow">على الرادار الآن</p>
-        <h2 id="scholarships-title">المنح المتاحة</h2>
-      </div>
-      <p class="section-note">كل بطاقة تحمل مصدرها الرسمي وتاريخ آخر تحقق. الموعد «المتوقع» مبني على دورة سابقة ولم يُعلن رسميًا بعد.</p>
-    </div>
-    <div class="catalog-tools">
-      <label for="sortSelect">ترتيب المنح
-        <select id="sortSelect"><option value="deadline">الأقرب إغلاقًا</option><option value="compatibility">الأعلى توافقًا</option><option value="name">الاسم</option></select>
-      </label>
-      <p>اختر حتى 3 منح للمقارنة، واحفظ المنحة في قائمتك لمتابعة مرحلتها ومستنداتها.</p>
-    </div>
-    <p id="loadMsg" class="msg" role="status" aria-live="polite">جارٍ التحميل…</p>
-    <div id="cards" class="grid"></div>
-  </section>
-
-  <section id="compare" class="section" aria-labelledby="compare-title">
-    <div class="section-head"><div><p class="eyebrow">قرار أوضح</p><h2 id="compare-title">مقارنة المنح</h2></div>
-    <p class="section-note">قارن التوافق والتمويل والموعد والمستندات جنبًا إلى جنب. اختيارك للمقارنة محفوظ على هذا الجهاز.</p></div>
-    <div id="compareCards" class="compare-grid"></div>
-    <p id="compareFullLink" class="compare-full-link"></p>
-  </section>
-
-  <section id="alerts" class="card alerts" aria-labelledby="alerts-title">
-    <p class="eyebrow">التنبيهات</p>
-    <h2 id="alerts-title">كيف سينبهك الرادار؟</h2>
-    <p>حاليًا ترى العد التنازلي ودرجة الاستعجال داخل الموقع، وتظهر المنح القريبة في قائمتك. تنبيهات البريد قبل الموعد بـ30 و14 و7 و2 يوم مخطط لها، لكنها ليست مفعّلة بعد؛ لن ندّعي إرسال تنبيه قبل اختبارها فعليًا.</p>
-  </section>
-
-  <section id="pipeline" class="section" aria-labelledby="pipeline-title">
-    <div class="section-head">
-      <div>
-        <p class="eyebrow">مسارك الشخصي</p>
-        <h2 id="pipeline-title">قائمتي</h2>
-      </div>
-      <p class="section-note">المنح التي تتابعها ومرحلة كل واحدة: مهتم، أجهّز، قدّمت، ثم النتيجة.</p>
-    </div>
-    <p id="pipelineMsg" class="msg" role="status" aria-live="polite">سجّل الدخول لعرض المنح التي تتابعها.</p>
-    <div id="pipelineCards" class="grid"></div>
-  </section>
-
-  <section id="calendar" class="section" aria-labelledby="calendar-title">
-    <div class="section-head">
-      <div>
-        <p class="eyebrow">مواعيدك في مكان واحد</p>
-        <h2 id="calendar-title">تقويم المواعيد</h2>
-      </div>
-      <p class="section-note">مواعيد إغلاق منحك المحفوظة وأيام بدء تجهيز مستنداتها، شهرًا بشهر.</p>
-    </div>
-    <div id="calendarBox"></div>
   </section>
 
   <section class="closing" aria-labelledby="closing-title">
@@ -254,7 +258,7 @@
   <nav aria-label="روابط ختامية"><a href="terms.html">الشروط</a><a href="privacy.html">الخصوصية</a></nav>
 </footer>
 <nav class="bottom-nav" aria-label="تنقل سريع">
-  <a href="#top">الرئيسية</a><a href="#scholarships">المنح</a><a href="#pipeline">قائمتي</a><a href="#calendar">التقويم</a><a href="#authSection">حسابي</a>
+  <a href="#top">الرئيسية</a><a href="#scholarships">المنح</a><a href="#pipeline">قائمتي</a><a href="#calendar">التقويم</a><a href="#account">حسابي</a>
 </nav>
 <script src="guides.js"></script>
 <script src="app.js"></script>

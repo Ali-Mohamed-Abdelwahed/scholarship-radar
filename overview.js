@@ -65,7 +65,7 @@ function countdownText(cycle) {
 
 function messageState(title, body, linkText, href) {
   const box = el("div", "empty");
-  const mark = el("span", "empty-mark", "◎");
+  const mark = el("span", "empty-mark radar-pulse", "◎");
   mark.setAttribute("aria-hidden", "true");
   box.append(mark, el("strong", "", title), document.createTextNode(body));
   if (linkText && href) {
@@ -173,7 +173,7 @@ async function loadOverview() {
         "سجّل الدخول لترى رؤيتك العامة",
         "بعد تسجيل الدخول ومتابعة منحة، تظهر هنا مرحلة كل منحة وتقدم مستنداتها وخطوتك التالية.",
         "تسجيل الدخول من القائمة الرئيسية",
-        "index.html#authSection"
+        "index.html#account"
       ));
       return;
     }
@@ -182,7 +182,7 @@ async function loadOverview() {
       sb.from("public_cycles").select("*").order("closes_on"),
       sb.from("public_requirements").select("tag,name,lead_days,scope"),
       sb.from("public_scholarship_documents").select("scholarship_id,requirement_tag"),
-      sb.from("pipeline").select("cycle_id,stage,next_step,next_due,updated_at").order("updated_at", { ascending: false }),
+      sb.from("pipeline").select("cycle_id,stage,next_step,updated_at").order("updated_at", { ascending: false }),
     ]);
     const failed = [s, c, req, docs, pipeline].find((res) => res.error);
     if (failed) throw failed.error;

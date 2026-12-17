@@ -51,7 +51,7 @@ async function load(){
   const tbody = el("tbody");
   const row = (label, cells) => {
     const tr = el("tr");
-    tr.append(el("th", "compare-label", label));
+    const labelCell = el("th", "compare-label", label); labelCell.scope = "row"; tr.append(labelCell);
     for (const cell of cells) {
       const td = el("td");
       if (cell instanceof Node) td.append(cell);
@@ -100,6 +100,7 @@ async function load(){
   table.append(tbody);
   const scroller = el("div", "compare-scroll");
   scroller.append(table);
-  box.replaceChildren(scroller);
+  const hint = el("p", "compare-hint", "مرّر الجدول أفقيًا لرؤية كل المنح؛ عمود الخصائص ثابت أثناء التمرير.");
+  box.replaceChildren(hint, scroller);
 }
 load();

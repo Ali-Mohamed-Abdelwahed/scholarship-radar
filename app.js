@@ -172,7 +172,7 @@ function setAuthMessage(text) {
 
 function emptyState(title, body) {
   const box = el("div", "empty");
-  const mark = el("span", "empty-mark", "◎");
+  const mark = el("span", "empty-mark radar-pulse", "◎");
   mark.setAttribute("aria-hidden", "true");
   box.append(mark, el("strong", "", title), document.createTextNode(body));
   return box;
@@ -294,6 +294,13 @@ function renderCards() {
 function renderScholarship(s) {
   const cycle = firstCycle(s);
   const article = el("article", "scholarship");
+  if (cycle) {
+    const topRow = el("div", "card-top");
+    const confirmedTop = cycle.status === "confirmed";
+    topRow.append(el("span", `status ${confirmedTop ? "confirmed" : "expected"}`, confirmedTop ? "موعد مؤكد" : "موعد متوقع"),
+      el("span", "verified", `آخر تحقق: ${dateFmt(cycle.last_verified)}`));
+    article.append(topRow);
+  }
   article.append(el("h3", "", s.name || "منحة"));
   const detailBtn = el("a", "btn btn-ghost detail-btn", "عرض تفاصيل المنحة ←");
   detailBtn.href = `scholarship.html?id=${encodeURIComponent(s.id)}`;
@@ -318,7 +325,9 @@ function renderScholarship(s) {
   const meter = el("div", "meter"); const fill = el("i"); fill.style.width = `${match.score}%`; meter.append(fill);
   const reasons = el("ul", "reason-list");
   for (const reason of match.reasons) reasons.append(el("li", "", reason));
-  box.append(head, meter, el("small", "", "ليست نسبة قبول؛ هي ملاءمة المستوى والتخصص والوقت والتمويل واكتمال ملفك."), reasons);
+  const reasonBox = el("details", "compat-reasons");
+  reasonBox.append(el("summary", "", "لماذا هذه الدرجة؟"), reasons);
+  box.append(head, meter, el("small", "", "توافق الشروط لا يمثل احتمالية القبول."), reasonBox);
   article.append(box);
 
   const deadline = el("div", "deadline");
@@ -392,29 +401,29 @@ function renderCompare() {
   const box = $("compareCards");
   const selected = allScholarships.filter((s) => compareIds.has(Number(s.id)));
   const fullLink = $("compareFullLink");
-  if (fullLink) {
-    if (selected.length) {
-      const a = el("a", "btn btn-gold", "افتح صفحة المقارنة الكاملة ←");
-      a.href = `compare.html?ids=${selected.map((s) => encodeURIComponent(s.id)).join(",")}`;
-      fullLink.replaceChildren(a);
-    } else fullLink.replaceChildren();
+  if (!selected.length) {
+    if (fullLink) fullLink.replaceChildren();
+    box.replaceChildren(emptyState("لم تختر منحًا للمقارنة بعد", "فعّل «قارن» في بطاقتين أو ثلاث، ثم افتح صفحة المقارنة الكاملة."));
+    return;
   }
-  if (!selected.length) { box.replaceChildren(emptyState("لم تختر منحًا للمقارنة بعد", "فعّل «قارن» في بطاقتين أو ثلاث.")); return; }
-  box.replaceChildren(...selected.map((s) => {
-    const cycle = firstCycle(s); const card = el("article", "compare-card");
-    card.append(el("h3", "", s.name || "منحة"));
-    const dl = document.createElement("dl");
-    const rows = [["التوافق", `${compatibility(s,cycle).score}%`],["الدولة",s.country],["المستوى",s.level],["المجالات",s.fields],["التمويل",s.funding_coverage || s.funding_type],["الموعد",cycle ? dateFmt(cycle.closes_at_effective || cycle.closes_on) : "غير معلن"],["المتبقي",countdownText(cycle)],["المستندات",`${(documentsByScholarship.get(s.id)||[]).length} مستندًا منظمًا`]];
-    for (const [k,v] of rows) dl.append(el("dt","",k), el("dd","",v || "غير معلن"));
-    card.append(dl); return card;
-  }));
+  const summary = el("div", "compare-summary card");
+  summary.append(el("strong", "", `اخترت ${selected.length} ${selected.length === 1 ? "منحة" : "منح"} للمقارنة`));
+  const names = el("ul", "compare-names");
+  for (const item of selected) names.append(el("li", "", item.name || "منحة"));
+  summary.append(names);
+  box.replaceChildren(summary);
+  if (fullLink) {
+    const a = el("a", "btn btn-gold", "افتح صفحة المقارنة الكاملة ←");
+    a.href = `compare.html?ids=${selected.map((item) => encodeURIComponent(item.id)).join(",")}`;
+    fullLink.replaceChildren(a);
+  }
 }
 
 async function addPipeline(cycleId, button) {
   if (!Number.isInteger(cycleId) || cycleId <= 0 || addingCycleIds.has(cycleId)) return;
   if (!user) {
     setAuthMessage("سجّل الدخول أولًا لتتابع المنحة.");
-    window.location.hash = "authSection";
+    window.location.hash = "account";
     return;
   }
   addingCycleIds.add(cycleId);
@@ -483,7 +492,7 @@ async function loadPipeline() {
     renderCalendar();
     cards.replaceChildren(...data.map((entry) => {
       const found = byCycle.get(Number(entry.cycle_id));
-      const article = el("article", "scholarship");
+      const article = el("article", "scholarship pipeline-card");
       article.append(el("h3", "", found?.scholarship?.name || "منحة محفوظة في قائمتك"));
       if (found?.scholarship) {
         const detailBtn = el("a", "btn btn-ghost detail-btn", "عرض تفاصيل المنحة ←");
@@ -518,8 +527,11 @@ async function loadPipeline() {
             const check = document.createElement("input"); check.type = "checkbox"; check.checked = docDone(tag); check.dataset.documentCheck = tag;
             const guide = (window.REQUIREMENT_GUIDES||{})[tag]; const text = el("span", "", guide ? `${guide.name} · ${req.name}` : (req.name || tag));
             const due = deadlineOf(cycle) ? new Date(deadlineOf(cycle).getTime() - Number(req.lead_days || 0) * 864e5) : null;
-            text.append(el("small", "", `ابدأ قبل الموعد بـ${req.lead_days || 0} يوم${due ? ` · تاريخ مقترح: ${dateFmt(due)}` : ""}`));
-            label.append(check, text); item.append(label); list.append(item);
+            label.append(check, text); item.append(label);
+            const timing = el("details", "doc-timing");
+            timing.append(el("summary", "", "التوقيت والتفاصيل"),
+              el("small", "", `ابدأ قبل الموعد بـ${req.lead_days || 0} يوم${due ? ` · تاريخ مقترح: ${dateFmt(due)}` : ""} · إذا جهزته مرة يُحسب جاهزًا في كل المنح`));
+            item.append(timing); list.append(item);
           }
           prep.append(list);
         }
@@ -608,7 +620,7 @@ function renderAuth() {
   const heroCta = $("heroAuthCta");
   if (heroCta) {
     heroCta.textContent = user ? "✓ تم تسجيل دخولك — اذهب إلى قائمتي" : "أنشئ حسابك مجانًا";
-    heroCta.href = user ? "#pipeline" : "#authSection";
+    heroCta.href = user ? "#pipeline" : "#account";
   }
   if (user) {
     hideCheckEmail();
@@ -858,7 +870,7 @@ function wireEvents() {
     if (!form) return;
     event.preventDefault();
     const msg = form.querySelector(".msg");
-    if (!user || !sb) { setAuthMessage("سجّل الدخول أولًا لإرسال بلاغ."); window.location.hash = "authSection"; return; }
+    if (!user || !sb) { setAuthMessage("سجّل الدخول أولًا لإرسال بلاغ."); window.location.hash = "account"; return; }
     const button = form.querySelector("button[type=submit]"); button.disabled = true;
     const { error } = await sb.from("reports").insert({
       user_id: user.id,
@@ -934,7 +946,7 @@ function init() {
     if (event === "PASSWORD_RECOVERY") {
       $("resetForm").classList.remove("hidden");
       setAuthMessage("عيّن كلمة سر جديدة لحسابك.");
-      window.location.hash = "authSection";
+      window.location.hash = "account";
     } else if (event === "SIGNED_OUT") {
       pendingConfirmationEmail = "";
       hideCheckEmail();
@@ -988,6 +1000,7 @@ function pipelineEvents() {
   return events;
 }
 
+let calendarView = null; // "month" | "upcoming"; mobile defaults to upcoming
 function renderCalendar() {
   const box = $("calendarBox");
   if (!box) return;
@@ -999,7 +1012,8 @@ function renderCalendar() {
     box.replaceChildren(emptyState("تقويمك فارغ بعد", "تابع منحة من الأعلى، وستظهر مواعيدها هنا شهرًا بشهر."));
     return;
   }
-  const events = pipelineEvents();
+  if (!calendarView) calendarView = window.matchMedia("(max-width: 700px)").matches ? "upcoming" : "month";
+  const events = pipelineEvents().sort((a, b) => a.at - b.at);
   if (!calendarCursor) {
     const now = new Date();
     calendarCursor = new Date(now.getFullYear(), now.getMonth(), 1);
@@ -1007,15 +1021,65 @@ function renderCalendar() {
   const year = calendarCursor.getFullYear(), month = calendarCursor.getMonth();
   const wrap = el("div", "card calendar-card");
   const head = el("div", "calendar-head");
-  const prev = el("button", "btn btn-ghost", "→ الشهر السابق"); prev.type = "button";
-  const next = el("button", "btn btn-ghost", "الشهر التالي ←"); next.type = "button";
-  prev.addEventListener("click", () => { calendarCursor = new Date(year, month - 1, 1); renderCalendar(); });
-  next.addEventListener("click", () => { calendarCursor = new Date(year, month + 1, 1); renderCalendar(); });
-  head.append(prev, el("h3", "", `${MONTH_NAMES[month]} ${year}`), next);
+  const toggle = el("div", "calendar-toggle");
+  toggle.setAttribute("role", "tablist");
+  for (const [view, label] of [["month", "الشهر"], ["upcoming", "القادم"]]) {
+    const btn = el("button", "calendar-tab" + (calendarView === view ? " is-active" : ""), label);
+    btn.type = "button"; btn.setAttribute("role", "tab");
+    btn.setAttribute("aria-selected", calendarView === view ? "true" : "false");
+    btn.addEventListener("click", () => { calendarView = view; renderCalendar(); });
+    toggle.append(btn);
+  }
+  head.append(el("h3", "", calendarView === "month" ? `${MONTH_NAMES[month]} ${year}` : "مواعيدك القادمة"), toggle);
   wrap.append(head);
   const legend = el("div", "calendar-legend");
   legend.append(el("span", "legend-close", "إغلاق التقديم"), el("span", "legend-start", "بدء تجهيز مستند"), el("span", "muted", "اضغط أي موعد لفتح صفحة المنحة."));
   wrap.append(legend);
+
+  if (calendarView === "upcoming") {
+    const startOfToday = new Date(); startOfToday.setHours(0, 0, 0, 0);
+    const upcoming = events.filter((ev) => ev.at >= startOfToday).slice(0, 40);
+    if (!upcoming.length) {
+      wrap.append(emptyState("لا مواعيد قادمة", "كل مواعيد منحك المحفوظة مرت أو لم تُعلن بعد."));
+    } else {
+      const list = el("div", "upcoming-list");
+      for (const ev of upcoming) {
+        const a = el("a", "upcoming-item " + ev.kind);
+        a.href = `scholarship.html?id=${encodeURIComponent(ev.s.id)}`;
+        a.append(el("span", "upcoming-date", dateFmt(ev.at)),
+          el("span", "upcoming-label", ev.label),
+          el("span", "upcoming-kind", ev.kind === "close" ? "إغلاق" : "بدء تجهيز"));
+        list.append(a);
+      }
+      wrap.append(list);
+    }
+    box.replaceChildren(wrap);
+    return;
+  }
+
+  const nav = el("div", "calendar-nav");
+  const prev = el("button", "btn btn-ghost", "→ الشهر السابق"); prev.type = "button";
+  const next = el("button", "btn btn-ghost", "الشهر التالي ←"); next.type = "button";
+  prev.addEventListener("click", () => { calendarCursor = new Date(year, month - 1, 1); renderCalendar(); });
+  next.addEventListener("click", () => { calendarCursor = new Date(year, month + 1, 1); renderCalendar(); });
+  nav.append(prev, next);
+  wrap.append(nav);
+
+  const monthEvents = events.filter((ev) => ev.at.getFullYear() === year && ev.at.getMonth() === month);
+  if (!monthEvents.length) {
+    const startOfToday = new Date(); startOfToday.setHours(0, 0, 0, 0);
+    const upcomingCount = events.filter((ev) => ev.at >= startOfToday).length;
+    const quiet = el("div", "calendar-quiet");
+    quiet.append(el("strong", "", "شهر هادئ"));
+    quiet.append(el("p", "", upcomingCount
+      ? `لا توجد مواعيد لك هذا الشهر، ولديك ${upcomingCount} موعدًا قادمًا في منحك المحفوظة.`
+      : "لا توجد مواعيد لك هذا الشهر."));
+    const showUpcoming = el("button", "btn btn-gold", "عرض المواعيد القادمة ←");
+    showUpcoming.type = "button";
+    showUpcoming.addEventListener("click", () => { calendarView = "upcoming"; renderCalendar(); });
+    quiet.append(showUpcoming);
+    wrap.append(quiet);
+  }
 
   const grid = el("div", "calendar-grid");
   for (const name of DAY_NAMES) grid.append(el("div", "calendar-dayname", name));
@@ -1027,8 +1091,8 @@ function renderCalendar() {
     const cell = el("div", "calendar-cell" +
       (today.getFullYear() === year && today.getMonth() === month && today.getDate() === day ? " today" : ""));
     cell.append(el("span", "calendar-num", String(day)));
-    for (const ev of events) {
-      if (ev.at.getFullYear() === year && ev.at.getMonth() === month && ev.at.getDate() === day) {
+    for (const ev of monthEvents) {
+      if (ev.at.getDate() === day) {
         const a = el("a", "calendar-event " + ev.kind, ev.label);
         a.href = `scholarship.html?id=${encodeURIComponent(ev.s.id)}`;
         a.title = ev.label;
@@ -1040,4 +1104,3 @@ function renderCalendar() {
   wrap.append(grid);
   box.replaceChildren(wrap);
 }
-
