@@ -6,20 +6,18 @@ const configured = Boolean(cfg.supabaseUrl && cfg.supabaseAnonKey &&
 const sb = configured ? window.supabase.createClient(cfg.supabaseUrl, cfg.supabaseAnonKey) : null;
 const $ = (id) => document.getElementById(id);
 function el(tag, cls, text){const n=document.createElement(tag);if(cls)n.className=cls;if(text!=null)n.textContent=String(text);return n;}
-const dateFmt = (v)=>{ if(!v) return "غير معلن"; const d=new Date(v); return isNaN(d)?String(v):d.toLocaleDateString("ar-EG",{day:"numeric",month:"long",year:"numeric"}); };
+function cairoWallToDate(y,m,d,h=23,mi=59,se=59){let utc=Date.UTC(y,m-1,d,h,mi,se);for(let i=0;i<3;i++){const parts=new Intl.DateTimeFormat("en-CA",{timeZone:"Africa/Cairo",year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",second:"2-digit",hourCycle:"h23"}).formatToParts(new Date(utc));const got=Object.fromEntries(parts.map(p=>[p.type,Number(p.value)]));const asUtc=Date.UTC(got.year,got.month-1,got.day,got.hour,got.minute,got.second);const wanted=Date.UTC(y,m-1,d,h,mi,se);const next=utc+(wanted-asUtc);if(next===utc)break;utc=next;}return new Date(utc);}
+function parseDeadline(v){if(!v)return null;if(v instanceof Date||typeof v==="number")return new Date(v);const t=String(v).trim();let m=t.match(/^(\d{4})-(\d{2})-(\d{2})$/);if(m)return cairoWallToDate(+m[1],+m[2],+m[3]);m=t.match(/^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})(?::(\d{2}))?$/);if(m)return cairoWallToDate(+m[1],+m[2],+m[3],+m[4],+m[5],+(m[6]||0));const d=new Date(t);return isNaN(d)?null:d;}
+const dateFmt = (v)=>{ const d=parseDeadline(v); return !d?"غير معلن":d.toLocaleDateString("ar-EG",{day:"numeric",month:"long",year:"numeric",timeZone:"Africa/Cairo"}); };
 let checks = {};
 let localScope = "guest";
+let sessionVerified = false;
+let detailLoadSeq = 0;
 const plainObject = (v)=>v && typeof v === "object" && !Array.isArray(v) ? v : {};
 function scopedKey(base){ return `${base}:${localScope}`; }
 function readScoped(base){
   let raw=null;
   try{ raw=localStorage.getItem(scopedKey(base)); }catch{}
-  if(raw===null && localScope!=="guest"){
-    try{ const legacy=localStorage.getItem(base);
-      if(legacy!==null){ raw=legacy; localStorage.setItem(scopedKey(base),legacy); localStorage.removeItem(base); }
-    }catch{}
-  }
-  if(raw===null && localScope==="guest"){ try{ raw=localStorage.getItem(base); }catch{} }
   try{ return plainObject(JSON.parse(raw||"{}")); }catch{ return {}; }
 }
 function saveChecks(){ try{localStorage.setItem(scopedKey("radar-document-checks"),JSON.stringify(checks));}catch{} }
@@ -41,15 +39,34 @@ function migrateChecks(){
 const docDone = (tag) => Boolean(checks[tag]);
 
 async function load(){
+  const seq = ++detailLoadSeq;
   const box = $("detail");
   const id = Number(new URLSearchParams(location.search).get("id"));
   if(!sb || !Number.isInteger(id) || id<=0){ box.replaceChildren(el("p","msg","تعذر تحميل المنحة.")); return; }
   try {
-    const { data: sessionData } = await sb.auth.getSession();
+    const { data: sessionData, error: sessionError } = await sb.auth.getSession();
+    if (sessionError) throw sessionError;
+    if (seq !== detailLoadSeq) return;
     localScope = sessionData?.session?.user?.id || "guest";
-  } catch { localScope = "guest"; }
+    sessionVerified = true;
+  } catch (error) {
+    console.error(error);
+    sessionVerified = false;
+    const retry=el("button","btn btn-gold","حاول مرة أخرى"); retry.type="button";
+    retry.addEventListener("click",load);
+    box.replaceChildren(el("p","msg","تعذر التحقق من جلستك، لذلك لم نعرض أو نحفظ علامات وملاحظات حتى لا تختلط بين الحسابات."),retry);
+    return;
+  }
   checks = readScoped("radar-document-checks");
   migrateChecks();
+  if (localScope !== "guest") {
+    const { data: marks, error: marksError } = await sb.from("checklist").select("requirement_tag,done").eq("user_id", localScope).eq("scope", "student");
+    if (seq !== detailLoadSeq) return;
+    if (!marksError && Array.isArray(marks)) {
+      for (const row of marks) checks[row.requirement_tag] = Boolean(row.done);
+      saveChecks();
+    }
+  }
   let sRes,cRes,reqRes,docRes;
   try {
     [sRes,cRes,reqRes,docRes] = await Promise.all([
@@ -70,11 +87,12 @@ async function load(){
   const s = sRes.data;
   if(!s){ box.replaceChildren(el("p","msg","لم نجد هذه المنحة.")); return; }
   const cycles=[...(cRes.data||[])].sort((a,b)=>
-    (new Date(a.closes_at_effective||a.closes_on).getTime()||Infinity)-
-    (new Date(b.closes_at_effective||b.closes_on).getTime()||Infinity));
-  const cycle = cycles.find(c=>new Date(c.closes_at_effective||c.closes_on).getTime()>=Date.now()) || cycles[cycles.length-1] || null;
+    (parseDeadline(a.closes_at_effective||a.closes_on)?.getTime()||Infinity)-
+    (parseDeadline(b.closes_at_effective||b.closes_on)?.getTime()||Infinity));
+  const cycle = cycles.find(c=>(parseDeadline(c.closes_at_effective||c.closes_on)?.getTime()||0)>=Date.now()) || cycles[cycles.length-1] || null;
   const reqByTag = new Map((reqRes.data||[]).map(r=>[r.tag,r]));
-  const tags = [...new Set((docRes.data||[]).map(d=>d.requirement_tag))];
+  const specificTags = Object.keys((window.SCHOLARSHIP_SPECIFIC||{})[s.slug] || {});
+  const tags = [...new Set([...(docRes.data||[]).map(d=>d.requirement_tag), ...specificTags])];
   document.title = s.name + " — رادار المنح";
 
   const hero = el("section","detail-hero");
@@ -107,13 +125,13 @@ async function load(){
     const label = el("label","");
     const check = document.createElement("input"); check.type="checkbox";
     check.checked = docDone(tag);
-    check.addEventListener("change",()=>{ checks[tag]=check.checked; saveChecks(); paint();
+    check.addEventListener("change",()=>{ if(!sessionVerified){check.checked=!check.checked;return;} checks[tag]=check.checked; saveChecks(); if(sb && localScope!=="guest") sb.rpc("set_document_mark",{p_requirement_tag:tag,p_done:check.checked}).then(({error})=>{if(error)console.debug("mark sync unavailable",error.message)}); paint();
       const step=document.querySelector(`[data-timeline-tag="${CSS.escape(tag)}"]`);
       if(step){ step.classList.toggle("done",check.checked); const st=step.querySelector(".timeline-step-status"); if(st) st.textContent=check.checked?"✓ جاهز":(step.classList.contains("late")?"فات موعد بدئه المقترح":"قادم"); }
     });
     const text = el("span","", guide ? `${guide.name} · ${req.name}` : req.name);
     const due = cycle && (cycle.closes_at_effective||cycle.closes_on)
-      ? new Date(new Date(cycle.closes_at_effective||cycle.closes_on).getTime() - Number(req.lead_days||0)*864e5) : null;
+      ? new Date(parseDeadline(cycle.closes_at_effective||cycle.closes_on).getTime() - Number(req.lead_days||0)*864e5) : null;
     text.append(el("small","",`ابدأ قبل الموعد بـ${req.lead_days||0} يوم${due?` · تاريخ مقترح: ${dateFmt(due)}`:""}`));
     label.append(check,text); doc.append(label);
     if(guide){
@@ -147,7 +165,7 @@ async function load(){
   let timeline = null;
   const deadlineRaw = cycle?.closes_at_effective || cycle?.closes_on;
   if (deadlineRaw && tags.length) {
-    const deadline = new Date(deadlineRaw).getTime();
+    const deadline = parseDeadline(deadlineRaw).getTime();
     const now = Date.now();
     const starts = tags.map((tag) => {
       const req = reqByTag.get(tag) || { name: tag, lead_days: 0 };
@@ -212,13 +230,22 @@ async function load(){
   noteArea.className = "notes-area"; noteArea.rows = 5; noteArea.maxLength = 5000;
   noteArea.placeholder = "مثال: أطلب خطاب التوصية من دكتور… قبل نهاية الشهر"; noteArea.setAttribute("aria-label","ملاحظاتك الخاصة عن هذه المنحة");
   noteArea.value = allNotes[s.id] || "";
+  if (localScope !== "guest") {
+    sb.from("scholarship_notes").select("note").eq("user_id", localScope).eq("scholarship_id", s.id).maybeSingle()
+      .then(({ data, error }) => { if (!error && data?.note != null) { noteArea.value = data.note; allNotes[s.id] = data.note; try{localStorage.setItem(scopedKey("radar-notes"),JSON.stringify(allNotes));}catch{} } });
+  }
   const noteRow = el("div","row");
   const noteSave = el("button","btn btn-gold","حفظ الملاحظات"); noteSave.type = "button";
   const noteMsg = el("p","msg"); noteMsg.setAttribute("role","status");
   noteSave.addEventListener("click",()=>{
+    if(!sessionVerified){noteMsg.textContent="تعذر التحقق من جلستك؛ لم تُحفظ الملاحظة.";return;}
     allNotes[s.id] = noteArea.value;
     try { localStorage.setItem(scopedKey("radar-notes"), JSON.stringify(allNotes)); noteMsg.textContent = "حُفظت ملاحظاتك على هذا الجهاز."; }
     catch { noteMsg.textContent = "تعذر الحفظ على هذا الجهاز."; }
+    if (sb && localScope !== "guest") {
+      sb.from("scholarship_notes").upsert({ user_id: localScope, scholarship_id: s.id, note: noteArea.value }, { onConflict: "user_id,scholarship_id" })
+        .then(({ error }) => { noteMsg.textContent = error ? "حُفظت على هذا الجهاز؛ مزامنة الحساب غير مفعّلة بعد." : "حُفظت ملاحظاتك في حسابك وعلى هذا الجهاز."; });
+    }
   });
   noteRow.append(noteSave);
   notes.append(noteArea, noteRow, noteMsg);
@@ -276,4 +303,5 @@ async function load(){
   paint();
   box.replaceChildren(hero,progress,...(timeline?[timeline]:[]),prep,...(exportCard?[exportCard]:[]),notes,foot);
 }
+if (sb) sb.auth.onAuthStateChange(()=>{ window.setTimeout(load,0); });
 load();

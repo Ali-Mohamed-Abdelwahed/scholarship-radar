@@ -1,0 +1,45 @@
+"use strict";
+/* Shared shell: old-hash redirects, current-page state, account chip.
+   Auth hashes from Supabase (access_token/type=recovery etc.) are never
+   treated as legacy navigation hashes. */
+(function () {
+  const legacy = { "#scholarships": "scholarships.html", "#compare": "compare.html", "#account": "account.html" };
+  const hash = window.location.hash || "";
+  const isAuthHash = /(?:^#|&)access_token=|(?:^#|&)refresh_token=|(?:^#|&)type=(?:recovery|signup|magiclink|invite)|(?:^#|&)error(?:_code|_description)?=/.test(hash);
+  if (!isAuthHash && legacy[hash]) {
+    window.location.replace(legacy[hash] + window.location.search);
+    return;
+  }
+
+  const page = document.body?.dataset.page || "";
+  for (const link of document.querySelectorAll("[data-nav]")) {
+    const current = link.dataset.nav === page;
+    link.classList.toggle("is-current", current);
+    if (current) link.setAttribute("aria-current", "page");
+    else link.removeAttribute("aria-current");
+  }
+
+  const authBox = document.getElementById("authBox");
+  if (!authBox) return;
+  const paint = (user) => {
+    authBox.replaceChildren();
+    const link = document.createElement("a");
+    link.className = "auth-chip-link";
+    link.href = "account.html";
+    link.textContent = user?.email || "تسجيل الدخول";
+    link.title = user?.email || "تسجيل الدخول";
+    authBox.append(link);
+  };
+  paint(null); // never leave account state blank if CDN/session is slow
+  const cfg = window.RADAR_CONFIG || {};
+  const configured = Boolean(cfg.supabaseUrl && cfg.supabaseAnonKey &&
+    !String(cfg.supabaseAnonKey).startsWith("REPLACE_") && window.supabase &&
+    typeof window.supabase.createClient === "function");
+  if (!configured) return;
+  const sb = window.supabase.createClient(cfg.supabaseUrl, cfg.supabaseAnonKey);
+  sb.auth.getSession().then(({ data, error }) => {
+    if (error) { authBox.textContent = "تعذر التحقق من الحساب"; return; }
+    paint(data?.session?.user || null);
+  }).catch(() => { authBox.textContent = "تعذر التحقق من الحساب"; });
+  sb.auth.onAuthStateChange((_event, session) => paint(session?.user || null));
+})();

@@ -34,10 +34,6 @@ let localScope="guest";
 function loadDocumentChecks(){
   let raw=null; const key=`radar-document-checks:${localScope}`;
   try{raw=localStorage.getItem(key);}catch{}
-  if(raw===null&&localScope!=="guest"){
-    try{const legacy=localStorage.getItem("radar-document-checks");
-      if(legacy!==null){raw=legacy;localStorage.setItem(key,legacy);localStorage.removeItem("radar-document-checks");}}catch{}
-  }
   try{documentChecks=plainObject(JSON.parse(raw||"{}"));}catch{documentChecks={};}
   migrateDocumentChecks();
 }
@@ -58,10 +54,10 @@ function migrateDocumentChecks() {
 }
 function docDone(tag) { return Boolean(documentChecks[tag]); }
 
+function cairoWallToDate(y,m,d,h=23,mi=59,se=59){let utc=Date.UTC(y,m-1,d,h,mi,se);for(let i=0;i<3;i++){const parts=new Intl.DateTimeFormat("en-CA",{timeZone:"Africa/Cairo",year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",second:"2-digit",hourCycle:"h23"}).formatToParts(new Date(utc));const got=Object.fromEntries(parts.map(p=>[p.type,Number(p.value)]));const asUtc=Date.UTC(got.year,got.month-1,got.day,got.hour,got.minute,got.second);const wanted=Date.UTC(y,m-1,d,h,mi,se);const next=utc+(wanted-asUtc);if(next===utc)break;utc=next;}return new Date(utc);}
+function parseDeadline(v){if(!v)return null;if(v instanceof Date||typeof v==="number")return new Date(v);const t=String(v).trim();let m=t.match(/^(\d{4})-(\d{2})-(\d{2})$/);if(m)return cairoWallToDate(+m[1],+m[2],+m[3]);m=t.match(/^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})(?::(\d{2}))?$/);if(m)return cairoWallToDate(+m[1],+m[2],+m[3],+m[4],+m[5],+(m[6]||0));const d=new Date(t);return isNaN(d)?null:d;}
 function deadlineOf(cycle) {
-  const value = cycle?.closes_at_effective || cycle?.closes_on;
-  const date = value ? new Date(value) : null;
-  return date && !Number.isNaN(date.getTime()) ? date : null;
+  return parseDeadline(cycle?.closes_at_effective || cycle?.closes_on);
 }
 function countdownText(cycle) {
   const deadline = deadlineOf(cycle);
@@ -177,6 +173,16 @@ async function loadOverview() {
   }
   try {
     const { data: sessionData, error: sessionError } = await sb.auth.getSession();
+  // Protected marks sync (falls back to account-scoped localStorage until SQL 04 is run)
+  if (!sessionError && sessionData?.session?.user) {
+    const uid = sessionData.session.user.id;
+    const { data: marks, error: marksError } = await sb.from("checklist").select("requirement_tag,done").eq("user_id", uid).eq("scope", "student");
+    if (!marksError && Array.isArray(marks)) {
+      localScope = uid; loadDocumentChecks();
+      for (const row of marks) documentChecks[row.requirement_tag] = Boolean(row.done);
+      try { localStorage.setItem(`radar-document-checks:${uid}`, JSON.stringify(documentChecks)); } catch {}
+    }
+  }
     if (sessionError) throw sessionError;
     const user = sessionData?.session?.user || null;
     localScope = user?.id || "guest";
@@ -185,8 +191,8 @@ async function loadOverview() {
       box.replaceChildren(messageState(
         "سجّل الدخول لترى رؤيتك العامة",
         "بعد تسجيل الدخول ومتابعة منحة، تظهر هنا مرحلة كل منحة وتقدم مستنداتها وخطوتك التالية.",
-        "تسجيل الدخول من القائمة الرئيسية",
-        "index.html#account"
+        "تسجيل الدخول",
+        "account.html?return=overview.html"
       ));
       return;
     }
@@ -202,9 +208,9 @@ async function loadOverview() {
     if (!pipeline.data?.length) {
       box.replaceChildren(messageState(
         "قائمتك فارغة بعد",
-        "اختر منحة من القائمة الرئيسية واضغط «تابع هذه المنحة»، وستظهر هنا رؤيتك العامة لكل منحك.",
-        "تصفح المنح في القائمة الرئيسية",
-        "index.html#scholarships"
+        "اختر منحة من صفحة المنح واضغط «تابع هذه المنحة»، وستظهر هنا رؤيتك العامة لكل منحك.",
+        "تصفح المنح",
+        "scholarships.html"
       ));
       return;
     }
@@ -232,10 +238,11 @@ async function loadOverview() {
     box.replaceChildren(messageState(
       "تعذر تحميل الرؤية العامة",
       "تحقق من اتصالك ثم حاول مرة أخرى.",
-      "العودة إلى القائمة الرئيسية",
-      "index.html"
+      "العودة إلى المنح",
+      "scholarships.html"
     ));
   }
 }
 
+if (sb) sb.auth.onAuthStateChange(()=>{ window.setTimeout(loadOverview,0); });
 loadOverview();

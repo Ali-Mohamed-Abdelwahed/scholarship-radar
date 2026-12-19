@@ -5,34 +5,32 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="description" content="رادار المنح: تنظيم المنح الموثقة بالمصدر الرسمي ومتابعة خطوات التقديم للطلاب في مصر. نسخة تجريبية محدودة.">
 <meta name="theme-color" content="#102C27">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' https://fonts.googleapis.com 'unsafe-inline'; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self' https://ztyrzvubfzlkkuajcmwe.supabase.co wss://ztyrzvubfzlkkuajcmwe.supabase.co; object-src 'none'; base-uri 'self'; form-action 'self'">
 <title>رادار المنح | اعرف فرصتك وتابع خطواتك</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='28' fill='%23102C27'/%3E%3Ccircle cx='32' cy='32' r='20' fill='none' stroke='%23DCE8E1' stroke-width='3'/%3E%3Ccircle cx='32' cy='32' r='11' fill='none' stroke='%23C5A46D' stroke-width='3'/%3E%3Ccircle cx='42' cy='22' r='4' fill='%23C5A46D'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="styles.css">
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js" integrity="sha384-52qrr4g2otI6DO3GY9aVkrMvpcIQmZsUFXzMF3SqV/x7cWDxfdXmNBaNj1lio1MV" crossorigin="anonymous"></script>
 <script src="config.js"></script>
 </head>
-<body>
+<body data-page="home">
 <a class="skip" href="#main">تخطَّ إلى المحتوى</a>
 <div class="ambient" aria-hidden="true"><span></span><span></span><span></span></div>
 
 <header class="topbar">
-  <a class="brand" href="#top" aria-label="رادار المنح — الرئيسية">
-    <span class="brand-mark" aria-hidden="true"><i></i></span>
-    <span>رادار المنح<small>Scholarship Radar</small></span>
-  </a>
+  <a class="brand" href="index.html" aria-label="رادار المنح — الرئيسية"><span class="brand-mark" aria-hidden="true"><i></i></span><span>رادار المنح<small>Scholarship Radar</small></span></a>
   <nav aria-label="التنقل الرئيسي">
-    <a href="#scholarships">المنح</a>
+    <a data-nav="scholarships" href="scholarships.html">المنح</a>
     <a href="#how">كيف يعمل؟</a>
-    <a href="pipeline.html">قائمتي</a>
-    <a href="overview.html">رؤية عامة</a>
-    <a href="calendar.html">التقويم</a>
-    <a href="#compare">المقارنة</a>
-    <a href="#account">حسابي</a>
-    <a href="terms.html">الشروط</a>
-    <a href="privacy.html">الخصوصية</a>
+    <a data-nav="pipeline" href="pipeline.html">قائمتي</a>
+    <a data-nav="overview" href="overview.html">رؤية عامة</a>
+    <a data-nav="calendar" href="calendar.html">التقويم</a>
+    <a data-nav="compare" href="compare.html">المقارنة</a>
+    <a data-nav="account" href="account.html">حسابي</a>
+    <a data-nav="terms" href="terms.html">الشروط</a>
+    <a data-nav="privacy" href="privacy.html">الخصوصية</a>
   </nav>
   <div id="authBox" class="auth-chip"></div>
 </header>
@@ -56,8 +54,8 @@
         <button type="button" class="chip" data-filter="__confirmed">موعد مؤكد</button>
       </div>
       <div class="hero-cta">
-        <a class="btn btn-gold" href="#scholarships">استكشف المنح</a>
-        <a class="btn btn-ghost" id="heroAuthCta" href="#account">أنشئ حسابك مجانًا</a>
+        <a class="btn btn-gold" href="scholarships.html">استكشف المنح</a>
+        <a class="btn btn-ghost" id="heroAuthCta" href="account.html">أنشئ حسابك مجانًا</a>
       </div>
       <p class="fineprint">تحقق دائمًا من المصدر الرسمي؛ المعلومات لا تضمن القبول.</p>
     </div>
@@ -90,146 +88,13 @@
 
   <section class="profile-cta card" aria-label="ملفك الدراسي">
     <div><h2>خصّص ملفك الدراسي</h2><p>املأ ما تعرفه فقط لتعرف مدى توافقك مع كل منحة، ويمكنك تعديله في أي وقت.</p></div>
-    <a class="btn btn-gold" href="#account">عدّل ملفك</a>
+    <a class="btn btn-gold" href="account.html">عدّل ملفك</a>
   </section>
-
-  <section id="scholarships" class="section" aria-labelledby="scholarships-title">
-    <div class="section-head">
-      <div>
-        <p class="eyebrow">على الرادار الآن</p>
-        <h2 id="scholarships-title">المنح المتاحة</h2>
-      </div>
-      <p class="section-note">كل بطاقة تحمل مصدرها الرسمي وتاريخ آخر تحقق. الموعد «المتوقع» مبني على دورة سابقة ولم يُعلن رسميًا بعد.</p>
-    </div>
-    <div class="catalog-tools">
-      <label for="sortSelect">ترتيب المنح
-        <select id="sortSelect"><option value="deadline">الأقرب إغلاقًا</option><option value="compatibility">الأعلى توافقًا</option><option value="name">الاسم</option></select>
-      </label>
-      <p>اختر حتى 3 منح للمقارنة، واحفظ المنحة في قائمتك لمتابعة مرحلتها ومستنداتها.</p>
-    </div>
-    <p id="loadMsg" class="msg" role="status" aria-live="polite">جارٍ التحميل…</p>
-    <div id="cards" class="grid"></div>
-  </section>
-
-  <section id="compare" class="section" aria-labelledby="compare-title">
-    <div class="section-head"><div><p class="eyebrow">قرار أوضح</p><h2 id="compare-title">مقارنة المنح</h2></div>
-    <p class="section-note">قارن التوافق والتمويل والموعد والمستندات جنبًا إلى جنب. اختيارك للمقارنة محفوظ على هذا الجهاز.</p></div>
-    <div id="compareCards" class="compare-grid"></div>
-    <p id="compareFullLink" class="compare-full-link"></p>
-  </section>
-
-  <p class="alerts-note">تنبيهات البريد قبل الموعد مخطط لها وليست مفعّلة بعد؛ حاليًا ترى العد التنازلي ومواعيدك داخل الموقع والتقويم. <a href="terms.html">تفاصيل النسخة التجريبية</a></p>
-
-  <div id="accountModal" class="account-modal hidden">
-    <div class="account-backdrop" data-account-close></div>
-    <section id="account" class="account-zone account-dialog" role="dialog" aria-modal="true" aria-labelledby="account-title" tabindex="-1">
-      <button type="button" id="accountClose" class="account-close" aria-label="إغلاق حسابي وملفي الدراسي">×</button>
-      <p class="eyebrow">حسابك وملفك</p>
-      <h2 id="account-title">حسابي وملفي الدراسي</h2>
-      <p class="section-note">ملف التوافق أولًا، ثم حسابك في النهاية، حتى لا يقطعا تصفحك للمنح.</p>
-  <section id="profile" class="card profile" aria-labelledby="profile-title">
-    <p class="eyebrow">ملف التوافق</p>
-    <h2 id="profile-title">عرّفنا بنفسك لنحسب توافق كل منحة</h2>
-    <p>املأ ما تعرفه فقط، ويمكنك تعديله في أي وقت. لا توجد إجابات خاطئة، وكل معلومة تضيفها تجعل ترتيب المنح أدق لك.</p>
-    <p>درجة التوافق مؤشر تنظيمي يشرح ملاءمة المنحة لملفك والوقت المتاح، وليست احتمال قبول. عند تسجيل الدخول تُحفظ الدرجة والتخصص والمستوى والإنجليزية وسنة التخرج في حسابك؛ الجنسية والعمر يُحفظان على جهازك فقط.</p>
-    <form id="profileForm" method="post">
-      <div class="form-grid">
-        <label for="profileLevel">المستوى المستهدف
-          <select id="profileLevel" name="target_level">
-            <option value="">اختر المستوى</option><option value="master">ماجستير</option><option value="phd">دكتوراه</option><option value="other">أخرى</option>
-          </select>
-        </label>
-        <label for="profileField">التخصص أو المجال
-          <input id="profileField" name="specialization" type="text" maxlength="120" autocomplete="off" placeholder="مثال: علوم الأغذية">
-        </label>
-        <label for="profileGrade">المعدل أو النسبة %
-          <input id="profileGrade" name="grade_pct" type="number" min="0" max="100" step="0.01" inputmode="decimal" placeholder="مثال: 82.5">
-        </label>
-        <label for="profileEnglish">مستوى الإنجليزية
-          <select id="profileEnglish" name="english_level">
-            <option value="">اختر المستوى</option><option>A2</option><option>B1</option><option>B2</option><option>C1</option>
-          </select>
-        </label>
-        <label for="profileGraduation">سنة التخرج
-          <input id="profileGraduation" name="graduation_year" type="number" min="2024" max="2035" inputmode="numeric" placeholder="2027">
-        </label>
-        <label for="profileAge">العمر الحالي <small>(يُحفظ على جهازك فقط)</small>
-          <input id="profileAge" name="age" type="number" min="15" max="80" inputmode="numeric" placeholder="21">
-        </label>
-        <label for="profileNationality">الجنسية <small>(تُحفظ على جهازك فقط)</small>
-          <input id="profileNationality" name="nationality" type="text" maxlength="80" autocomplete="country-name" placeholder="مصر">
-        </label>
-      </div>
-      <div class="row">
-        <button type="submit" class="btn btn-gold">حفظ الملف وحساب التوافق</button>
-        <button type="button" id="clearProfile" class="btn btn-ghost">مسح بيانات الجهاز</button>
-      </div>
-      <p id="profileMsg" class="msg" role="status" aria-live="polite"></p>
-    </form>
-  </section>
-
-  <section id="authSection" class="auth-wrap" aria-labelledby="auth-title">
-    <div class="auth-side">
-      <p class="eyebrow">حسابك الشخصي</p>
-      <h2 id="auth-title">قائمتك وحدك تراها.</h2>
-      <p>كل مستخدم له حسابه وقائمته الخاصة. التسجيل بالبريد الإلكتروني مع رسالة تأكيد، ولا نطلب في النسخة التجريبية أي مستندات حساسة أو بيانات دفع.</p>
-      <ul class="auth-points">
-        <li>تأكيد بالبريد قبل أول دخول</li>
-        <li>عزل كامل بين حسابات المستخدمين</li>
-        <li>إلغاء المتابعة وحذف الحساب حقك</li>
-      </ul>
-    </div>
-    <div class="card auth-card">
-      <h2 id="authCardTitle">حسابك في رادار المنح</h2>
-      <div id="authTabs" class="auth-tabs" aria-label="اختر تسجيل الدخول أو إنشاء حساب">
-        <button type="button" id="tabLogin" class="auth-tab is-active" aria-pressed="true">تسجيل الدخول</button>
-        <button type="button" id="tabSignup" class="auth-tab" aria-pressed="false">إنشاء حساب جديد</button>
-      </div>
-      <p id="authMsg" class="msg" role="status" aria-live="polite"></p>
-      <form id="authForm" method="post">
-        <label for="email">البريد الإلكتروني
-          <input id="email" name="email" type="email" required autocomplete="email" inputmode="email" dir="ltr" placeholder="name@example.com">
-        </label>
-        <label for="password">كلمة السر
-          <input id="password" name="password" type="password" required minlength="8" autocomplete="current-password" dir="ltr" placeholder="8 أحرف على الأقل">
-        </label>
-        <label for="inviteCode" id="inviteCodeLabel" class="hidden">كود الدعوة (النسخة التجريبية بالدعوات)
-          <input id="inviteCode" name="inviteCode" type="text" autocomplete="off" dir="ltr" placeholder="ALPHA-XXXXXX">
-        </label>
-        <div class="row">
-          <button type="submit" id="authSubmit" data-mode="login" class="btn btn-gold">تسجيل الدخول</button>
-        </div>
-        <button type="button" id="forgotPassword" class="link-btn">نسيت كلمة السر؟</button>
-        <p class="fineprint">بإنشاء حسابك فأنت توافق على <a href="terms.html">الشروط</a> و<a href="privacy.html">سياسة الخصوصية</a> للنسخة التجريبية.</p>
-      </form>
-      <div id="checkEmail" class="check-email hidden" role="status">
-        <strong>تحقق من بريدك</strong>
-        <p id="checkEmailText"></p>
-        <button type="button" id="resendConfirmation" class="btn btn-ghost">إعادة إرسال رسالة التأكيد</button>
-      </div>
-      <form id="resetForm" class="hidden">
-        <h3>تعيين كلمة سر جديدة</h3>
-        <label for="newPassword">كلمة السر الجديدة
-          <input id="newPassword" name="new-password" type="password" required minlength="8" autocomplete="new-password" dir="ltr" placeholder="8 أحرف على الأقل">
-        </label>
-        <label for="confirmPassword">تأكيد كلمة السر الجديدة
-          <input id="confirmPassword" name="confirm-password" type="password" required minlength="8" autocomplete="new-password" dir="ltr" placeholder="أعد كتابتها">
-        </label>
-        <div class="row">
-          <button type="submit" class="btn btn-gold">حفظ كلمة السر الجديدة</button>
-        </div>
-      </form>
-      <button type="button" id="logout" class="btn btn-ghost hidden">تسجيل الخروج</button>
-    </div>
-  </section>
-
-    </section>
-  </div>
 
   <section class="closing" aria-labelledby="closing-title">
     <h2 id="closing-title">لا تدع موعدًا يمر من دون أن تراه.</h2>
     <p>ابدأ بمتابعة منحة واحدة، ودع الرادار ينظّم الباقي.</p>
-    <a class="btn btn-gold" href="#scholarships">ابدأ الآن</a>
+    <a class="btn btn-gold" href="scholarships.html">ابدأ الآن</a>
   </section>
 </main>
 
@@ -239,9 +104,10 @@
   <nav aria-label="روابط ختامية"><a href="terms.html">الشروط</a><a href="privacy.html">الخصوصية</a></nav>
 </footer>
 <nav class="bottom-nav" aria-label="تنقل سريع">
-  <a href="#top">الرئيسية</a><a href="#scholarships">المنح</a><a href="pipeline.html">قائمتي</a><a href="calendar.html">التقويم</a><a href="#compare">المقارنة</a><a href="#account">حسابي</a>
+  <a data-nav="home" href="index.html">الرئيسية</a><a data-nav="scholarships" href="scholarships.html">المنح</a><a data-nav="pipeline" href="pipeline.html">قائمتي</a><a data-nav="calendar" href="calendar.html">التقويم</a><a data-nav="compare" href="compare.html">المقارنة</a><a data-nav="account" href="account.html">حسابي</a>
 </nav>
 <script src="guides.js"></script>
+<script src="shell.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

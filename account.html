@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="ملف التوافق وحسابك الشخصي في رادار المنح.">
+<meta name="theme-color" content="#102C27">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' https://fonts.googleapis.com 'unsafe-inline'; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self' https://ztyrzvubfzlkkuajcmwe.supabase.co wss://ztyrzvubfzlkkuajcmwe.supabase.co; object-src 'none'; base-uri 'self'; form-action 'self'">
+<title>حسابي وملفي الدراسي — رادار المنح</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='28' fill='%23102C27'/%3E%3Ccircle cx='32' cy='32' r='20' fill='none' stroke='%23DCE8E1' stroke-width='3'/%3E%3Ccircle cx='32' cy='32' r='11' fill='none' stroke='%23C5A46D' stroke-width='3'/%3E%3Ccircle cx='42' cy='22' r='4' fill='%23C5A46D'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js" integrity="sha384-52qrr4g2otI6DO3GY9aVkrMvpcIQmZsUFXzMF3SqV/x7cWDxfdXmNBaNj1lio1MV" crossorigin="anonymous"></script>
+<script src="config.js"></script>
+</head>
+<body data-page="account">
+<a class="skip" href="#main">تخطَّ إلى المحتوى</a>
+<header class="mini-header">
+  <a class="brand" href="index.html" aria-label="رادار المنح — الرئيسية"><span class="brand-mark" aria-hidden="true"><i></i></span><span>رادار المنح<small>Scholarship Radar</small></span></a>
+  <nav aria-label="التنقل الرئيسي">
+    <a data-nav="home" href="index.html">الرئيسية</a>
+    <a data-nav="scholarships" href="scholarships.html">المنح</a>
+    <a data-nav="pipeline" href="pipeline.html">قائمتي</a>
+    <a data-nav="overview" href="overview.html">رؤية عامة</a>
+    <a data-nav="calendar" href="calendar.html">التقويم</a>
+    <a data-nav="compare" href="compare.html">المقارنة</a>
+    <a data-nav="account" href="account.html">حسابي</a>
+    <a data-nav="terms" href="terms.html">الشروط</a>
+    <a data-nav="privacy" href="privacy.html">الخصوصية</a>
+  </nav>
+  <div id="authBox" class="auth-chip"></div>
+</header>
+<main id="main" class="wrap page-wrap" tabindex="-1">
+<p id="returnNotice" class="msg hidden" role="status"></p><section class="account-zone" aria-labelledby="account-title"><p class="eyebrow">حسابك وملفك</p><h1 class="page-title" id="account-title">حسابي وملفي الدراسي</h1><p class="section-note">ملف التوافق أولًا، ثم حسابك، في مكان مستقل داخل الموقع.</p>  <section id="profile" class="card profile" aria-labelledby="profile-title">
+    <p class="eyebrow">ملف التوافق</p>
+    <h2 id="profile-title">عرّفنا بنفسك لنحسب توافق كل منحة</h2>
+    <p>املأ ما تعرفه فقط، ويمكنك تعديله في أي وقت. لا توجد إجابات خاطئة، وكل معلومة تضيفها تجعل ترتيب المنح أدق لك.</p>
+    <p>درجة التوافق مؤشر تنظيمي يشرح ملاءمة المنحة لملفك والوقت المتاح، وليست احتمال قبول. عند تسجيل الدخول تُحفظ الدرجة والتخصص والمستوى والإنجليزية وسنة التخرج في حسابك؛ الجنسية والعمر يُحفظان على جهازك فقط.</p>
+    <form id="profileForm" method="post">
+      <div class="form-grid">
+        <label for="profileLevel">المستوى المستهدف
+          <select id="profileLevel" name="target_level">
+            <option value="">اختر المستوى</option><option value="master">ماجستير</option><option value="phd">دكتوراه</option><option value="other">أخرى</option>
+          </select>
+        </label>
+        <label for="profileField">التخصص أو المجال
+          <input id="profileField" name="specialization" type="text" maxlength="120" autocomplete="off" placeholder="مثال: علوم الأغذية">
+        </label>
+        <label for="profileGrade">المعدل أو النسبة %
+          <input id="profileGrade" name="grade_pct" type="number" min="0" max="100" step="0.01" inputmode="decimal" placeholder="مثال: 82.5">
+        </label>
+        <label for="profileEnglish">مستوى الإنجليزية
+          <select id="profileEnglish" name="english_level">
+            <option value="">اختر المستوى</option><option>A2</option><option>B1</option><option>B2</option><option>C1</option>
+          </select>
+        </label>
+        <label for="profileGraduation">سنة التخرج
+          <input id="profileGraduation" name="graduation_year" type="number" min="2024" max="2035" inputmode="numeric" placeholder="2027">
+        </label>
+        <label for="profileAge">العمر الحالي <small>(يُحفظ على جهازك فقط)</small>
+          <input id="profileAge" name="age" type="number" min="15" max="80" inputmode="numeric" placeholder="21">
+        </label>
+        <label for="profileNationality">الجنسية <small>(تُحفظ على جهازك فقط)</small>
+          <input id="profileNationality" name="nationality" type="text" maxlength="80" autocomplete="country-name" placeholder="مصر">
+        </label>
+      </div>
+      <div class="row">
+        <button type="submit" class="btn btn-gold">حفظ الملف وحساب التوافق</button>
+        <button type="button" id="clearProfile" class="btn btn-ghost">مسح بيانات الجهاز</button>
+      </div>
+      <p id="profileMsg" class="msg" role="status" aria-live="polite"></p>
+    </form>
+  </section>
+
+  <section id="authSection" class="auth-wrap" aria-labelledby="auth-title">
+    <div class="auth-side">
+      <p class="eyebrow">حسابك الشخصي</p>
+      <h2 id="auth-title">قائمتك وحدك تراها.</h2>
+      <p>كل مستخدم له حسابه وقائمته الخاصة. التسجيل بالبريد الإلكتروني مع رسالة تأكيد، ولا نطلب في النسخة التجريبية أي مستندات حساسة أو بيانات دفع.</p>
+      <ul class="auth-points">
+        <li>تأكيد بالبريد قبل أول دخول</li>
+        <li>عزل كامل بين حسابات المستخدمين</li>
+        <li>إلغاء المتابعة وحذف الحساب حقك</li>
+      </ul>
+    </div>
+    <div class="card auth-card">
+      <h2 id="authCardTitle">حسابك في رادار المنح</h2>
+      <div id="authTabs" class="auth-tabs" aria-label="اختر تسجيل الدخول أو إنشاء حساب">
+        <button type="button" id="tabLogin" class="auth-tab is-active" aria-pressed="true">تسجيل الدخول</button>
+        <button type="button" id="tabSignup" class="auth-tab" aria-pressed="false">إنشاء حساب جديد</button>
+      </div>
+      <p id="authMsg" class="msg" role="status" aria-live="polite"></p>
+      <form id="authForm" method="post">
+        <label for="email">البريد الإلكتروني
+          <input id="email" name="email" type="email" required autocomplete="email" inputmode="email" dir="ltr" placeholder="name@example.com">
+        </label>
+        <label for="password">كلمة السر
+          <input id="password" name="password" type="password" required minlength="10" autocomplete="current-password" dir="ltr" placeholder="10 أحرف على الأقل">
+        </label>
+        <label for="inviteCode" id="inviteCodeLabel" class="hidden">كود الدعوة (النسخة التجريبية بالدعوات)
+          <input id="inviteCode" name="inviteCode" type="text" autocomplete="off" dir="ltr" placeholder="ALPHA-XXXXXX">
+        </label>
+        <div class="row">
+          <button type="submit" id="authSubmit" data-mode="login" class="btn btn-gold">تسجيل الدخول</button>
+        </div>
+        <button type="button" id="forgotPassword" class="link-btn">نسيت كلمة السر؟</button>
+        <p class="fineprint">بإنشاء حسابك فأنت توافق على <a href="terms.html">الشروط</a> و<a href="privacy.html">سياسة الخصوصية</a> للنسخة التجريبية.</p>
+      </form>
+      <div id="checkEmail" class="check-email hidden" role="status">
+        <strong>تحقق من بريدك</strong>
+        <p id="checkEmailText"></p>
+        <button type="button" id="resendConfirmation" class="btn btn-ghost">إعادة إرسال رسالة التأكيد</button>
+      </div>
+      <form id="resetForm" class="hidden">
+        <h3>تعيين كلمة سر جديدة</h3>
+        <label for="newPassword">كلمة السر الجديدة
+          <input id="newPassword" name="new-password" type="password" required minlength="10" autocomplete="new-password" dir="ltr" placeholder="10 أحرف على الأقل">
+        </label>
+        <label for="confirmPassword">تأكيد كلمة السر الجديدة
+          <input id="confirmPassword" name="confirm-password" type="password" required minlength="10" autocomplete="new-password" dir="ltr" placeholder="أعد كتابتها">
+        </label>
+        <div class="row">
+          <button type="submit" class="btn btn-gold">حفظ كلمة السر الجديدة</button>
+        </div>
+      </form>
+      <button type="button" id="logout" class="btn btn-ghost hidden">تسجيل الخروج</button>
+    </div>
+  </section><section id="accountTools" class="card account-tools hidden" aria-labelledby="account-tools-title">
+<p class="eyebrow">إدارة حسابك</p><h2 id="account-tools-title">أدوات الحساب والبيانات</h2>
+<p>غيّر كلمة السر، أو سجّل الخروج من كل الجلسات، أو نزّل نسخة من بياناتك. حذف الحساب نهائي ويحتاج تأكيدًا صريحًا.</p>
+<form id="changePasswordForm"><label for="changePassword">كلمة سر جديدة<input id="changePassword" type="password" required minlength="10" autocomplete="new-password" dir="ltr" placeholder="10 أحرف على الأقل"></label><div class="row"><button class="btn btn-gold" type="submit">تغيير كلمة السر</button></div></form>
+<div class="row account-tool-actions"><button type="button" id="logoutAll" class="btn btn-ghost">تسجيل الخروج من كل الجلسات</button><button type="button" id="exportData" class="btn btn-ghost">تنزيل بياناتي JSON</button></div>
+<details class="danger-zone"><summary>حذف الحساب نهائيًا</summary><p>سيُحذف حسابك وبياناتك المرتبطة به إن فعّلت قاعدة البيانات الحذف الذاتي. اكتب DELETE للتأكيد.</p><label for="deleteConfirm">تأكيد الحذف<input id="deleteConfirm" type="text" autocomplete="off" dir="ltr" placeholder="DELETE"></label><button type="button" id="deleteAccount" class="btn danger-btn">حذف حسابي نهائيًا</button></details>
+<p id="accountToolsMsg" class="msg" role="status" aria-live="polite"></p>
+</section></section>
+</main>
+<footer><span class="brand-mark small" aria-hidden="true"><i></i></span><p>رادار المنح · نسخة تجريبية محدودة · تحقق دائمًا من المصدر الرسمي قبل التقديم.</p><nav aria-label="روابط ختامية"><a href="terms.html">الشروط</a><a href="privacy.html">الخصوصية</a></nav></footer>
+<nav class="bottom-nav" aria-label="تنقل سريع">
+  <a data-nav="home" href="index.html">الرئيسية</a><a data-nav="scholarships" href="scholarships.html">المنح</a><a data-nav="pipeline" href="pipeline.html">قائمتي</a><a data-nav="calendar" href="calendar.html">التقويم</a><a data-nav="compare" href="compare.html">المقارنة</a><a data-nav="account" href="account.html">حسابي</a>
+</nav>
+<script src="guides.js"></script>
+<script src="shell.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

@@ -762,3 +762,38 @@ body.modal-open{overflow:hidden}
 .guide-warn{background:#fff7e8;border:1px solid #ead9ae;border-radius:10px;padding:10px 12px}
 .guide-time{color:var(--muted);font-weight:600}
 .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+
+/* All-fixes pass 2026-12-19: dedicated pages, current nav, phone clarity */
+.topbar nav a.is-current,.mini-header nav a.is-current{background:var(--forest);color:#fff}
+.bottom-nav a.is-current{background:rgba(220,232,225,.22);color:#fff;box-shadow:inset 0 3px 0 var(--gold)}
+.auth-chip-link{color:inherit;text-decoration:none;font-weight:700}
+.auth-chip-link:hover{text-decoration:underline}
+.catalog-search{margin:22px 0;padding:18px}
+.catalog-search .hero-search{margin:0 0 12px}
+.account-zone>.card{margin-top:18px}
+.account-tools{margin-top:18px}
+.account-tool-actions{margin-top:14px}
+.danger-zone{margin-top:18px;border:1px solid #e5b4b4;border-radius:14px;padding:14px;background:#fff7f7}
+.danger-zone summary{cursor:pointer;font-weight:700;color:#8c2b2b;min-height:44px;display:flex;align-items:center}
+.calendar-event{min-height:44px;display:flex;align-items:center}
+@media (min-width:901px){
+  .topbar,.mini-header{flex-wrap:wrap}
+  .topbar nav,.mini-header nav{flex-wrap:wrap;overflow:visible;justify-content:flex-end}
+  .topbar nav a,.mini-header nav a{white-space:nowrap}
+}
+@media (max-width:900px){
+  .topbar nav,.mini-header nav{flex-wrap:wrap;overflow:visible}
+  .topbar nav a,.mini-header nav a{flex:1 1 29%;justify-content:center;text-align:center}
+}
+@media (max-width:700px){
+  .calendar-event{min-height:44px;padding:7px 6px}
+  .compare-table{min-width:620px}
+  .catalog-search{padding:14px}
+}
+@media (max-width:380px){
+  .auth-chip{display:block;max-width:34vw;font-size:11.5px;padding-inline:8px}
+  .topbar nav a,.mini-header nav a{flex-basis:31%;font-size:13.5px;padding-inline:6px}
+}
+@media (max-width:700px){.chips{flex-wrap:wrap;overflow:visible}.chip{min-height:44px}}
+.catalog-search .chip{background:#fff;color:var(--forest);border-color:var(--line)}
+.catalog-search .chip.is-active{background:var(--forest);color:#fff}

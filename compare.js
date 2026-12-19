@@ -6,21 +6,47 @@ const configured = Boolean(cfg.supabaseUrl && cfg.supabaseAnonKey &&
 const sb = configured ? window.supabase.createClient(cfg.supabaseUrl, cfg.supabaseAnonKey) : null;
 const $ = (id) => document.getElementById(id);
 function el(tag, cls, text){const n=document.createElement(tag);if(cls)n.className=cls;if(text!=null)n.textContent=String(text);return n;}
-const dateFmt = (v)=>{ if(!v) return "غير معلن"; const d=new Date(v); return isNaN(d)?"غير معلن":d.toLocaleDateString("ar-EG",{day:"numeric",month:"long",year:"numeric"}); };
+function cairoWallToDate(y,m,d,h=23,mi=59,se=59){let utc=Date.UTC(y,m-1,d,h,mi,se);for(let i=0;i<3;i++){const parts=new Intl.DateTimeFormat("en-CA",{timeZone:"Africa/Cairo",year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",second:"2-digit",hourCycle:"h23"}).formatToParts(new Date(utc));const got=Object.fromEntries(parts.map(p=>[p.type,Number(p.value)]));const asUtc=Date.UTC(got.year,got.month-1,got.day,got.hour,got.minute,got.second);const wanted=Date.UTC(y,m-1,d,h,mi,se);const next=utc+(wanted-asUtc);if(next===utc)break;utc=next;}return new Date(utc);}
+function parseDeadline(v){if(!v)return null;if(v instanceof Date||typeof v==="number")return new Date(v);const t=String(v).trim();let m=t.match(/^(\d{4})-(\d{2})-(\d{2})$/);if(m)return cairoWallToDate(+m[1],+m[2],+m[3]);m=t.match(/^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})(?::(\d{2}))?$/);if(m)return cairoWallToDate(+m[1],+m[2],+m[3],+m[4],+m[5],+(m[6]||0));const d=new Date(t);return isNaN(d)?null:d;}
+const dateFmt = (v)=>{ const d=parseDeadline(v); return !d?"غير معلن":d.toLocaleDateString("ar-EG",{day:"numeric",month:"long",year:"numeric",timeZone:"Africa/Cairo"}); };
 
+let compareScope = "guest";
+let compareLoadSeq = 0;
+function savedCompareIds(){
+  try{
+    const raw=localStorage.getItem(`radar-compare:${compareScope}`);
+    const value=JSON.parse(raw||"[]");
+    return Array.isArray(value)?[...new Set(value.map(Number).filter(v=>Number.isInteger(v)&&v>0))].slice(0,3):[];
+  }catch{return[];}
+}
 async function load(){
+  const seq=++compareLoadSeq;
   const box = $("compare");
+  if (sb) {
+    const { data, error } = await sb.auth.getSession();
+    if (seq !== compareLoadSeq) return;
+    if (error) {
+      const retry=el("button","btn btn-gold","حاول مرة أخرى"); retry.type="button";
+      retry.addEventListener("click",load);
+      box.replaceChildren(el("p","msg","تعذر التحقق من جلستك، لذلك لم نعرض اختيار مقارنة محفوظًا. حاول مرة أخرى."),retry);
+      return;
+    }
+    compareScope = data?.session?.user?.id || "guest";
+  }
   const ids = (new URLSearchParams(location.search).get("ids") || "")
     .split(",").map((v)=>Number(v.trim())).filter((v)=>Number.isInteger(v) && v > 0);
-  const uniqueIds=[...new Set(ids)].slice(0,3);
+  let uniqueIds=[...new Set(ids)].slice(0,3);
+  if (!uniqueIds.length) uniqueIds = savedCompareIds();
+  if (uniqueIds.length) history.replaceState(null,"",`${location.pathname}?ids=${uniqueIds.join(",")}`);
   if (!sb || !uniqueIds.length) {
-    box.replaceChildren(el("p","msg","لم تختر منحًا للمقارنة. ارجع إلى القائمة الرئيسية وفعّل «قارن» في بطاقتين أو ثلاث."));
+    const link=el("a","btn btn-gold","تصفح المنح واختر للمقارنة"); link.href="scholarships.html";
+    box.replaceChildren(el("p","msg","لم تختر منحًا للمقارنة بعد. فعّل «قارن» في بطاقتين أو ثلاث من صفحة المنح."),link);
     return;
   }
   let sRes,cRes,reqRes,docRes;
   try {
   [sRes, cRes, reqRes, docRes] = await Promise.all([
-    sb.from("public_scholarships").select("id,name,country,level,fields,funding_type,funding_coverage,official_url").in("id", uniqueIds),
+    sb.from("public_scholarships").select("id,name,provider,country,level,fields,funding_type,funding_coverage,covers_tuition,covers_stipend,covers_housing,covers_insurance,covers_travel,official_url").in("id", uniqueIds),
     sb.from("public_cycles").select("id,scholarship_id,status,closes_on,closes_at_effective,last_verified").in("scholarship_id", uniqueIds).order("closes_on"),
     sb.from("public_requirements").select("tag,name,lead_days"),
     sb.from("public_scholarship_documents").select("scholarship_id,requirement_tag").in("scholarship_id", uniqueIds),
@@ -45,9 +71,9 @@ async function load(){
   const cycleOf = new Map();
   for (const [sid,cycles] of cyclesOf) {
     const sorted=[...cycles].sort((a,b)=>
-      (new Date(a.closes_at_effective||a.closes_on).getTime()||Infinity)-
-      (new Date(b.closes_at_effective||b.closes_on).getTime()||Infinity));
-    cycleOf.set(sid, sorted.find(c=>new Date(c.closes_at_effective||c.closes_on).getTime()>=Date.now()) || sorted[sorted.length-1]);
+      (parseDeadline(a.closes_at_effective||a.closes_on)?.getTime()||Infinity)-
+      (parseDeadline(b.closes_at_effective||b.closes_on)?.getTime()||Infinity));
+    cycleOf.set(sid, sorted.find(c=>(parseDeadline(c.closes_at_effective||c.closes_on)?.getTime()||0)>=Date.now()) || sorted[sorted.length-1]);
   }
   const reqByTag = new Map((reqRes.data || []).map((r)=>[r.tag, r]));
   const docsOf = new Map();
@@ -82,10 +108,17 @@ async function load(){
     }
     tbody.append(tr);
   };
+  row("الجهة المانحة", list.map((s)=>s.provider));
   row("الدولة", list.map((s)=>s.country));
   row("المستوى", list.map((s)=>s.level));
   row("المجالات", list.map((s)=>s.fields));
   row("التمويل", list.map((s)=>s.funding_coverage || s.funding_type));
+  row("ما تغطيه", list.map((s)=>{
+    const labels=[["الرسوم",s.covers_tuition],["المعيشة",s.covers_stipend],["السكن",s.covers_housing],["التأمين",s.covers_insurance],["السفر",s.covers_travel]]
+      .filter(([,v])=>v==="yes"||v==="partial"||v===true)
+      .map(([label,v])=>v==="partial"?`${label} جزئيًا`:label);
+    return labels.length?labels.join(" · "):"غير مصنف بوضوح؛ راجع المصدر الرسمي";
+  }));
   row("آخر موعد للتقديم", list.map((s)=>{
     const c = cycleOf.get(Number(s.id));
     return c ? dateFmt(c.closes_at_effective || c.closes_on) : "غير معلن";
@@ -95,6 +128,11 @@ async function load(){
     if (!c) return "لا توجد دورة منشورة";
     return c.status === "confirmed" ? "دورة مؤكدة" : "دورة متوقعة — لم تُعلن رسميًا بعد";
   }));
+  row("آخر تحقق من المصدر", list.map((s)=>{
+    const c = cycleOf.get(Number(s.id));
+    return c?.last_verified ? dateFmt(c.last_verified) : "غير معلن";
+  }));
+  row("عدد المستندات", list.map((s)=>`${(docsOf.get(Number(s.id))||[]).length} مستندًا`));
   row("المستندات المطلوبة", list.map((s)=>{
     const tags = docsOf.get(Number(s.id)) || [];
     if (!tags.length) return "لم تُربط مستندات منظمة بعد؛ راجع المصدر الرسمي.";
@@ -125,4 +163,5 @@ async function load(){
   const hint = el("p", "compare-hint", window.matchMedia("(max-width:700px)").matches ? "مرّر الجدول أفقيًا لرؤية كل المنح؛ عمود الخصائص ثابت أثناء التمرير." : "كل المنح المختارة ظاهرة جنبًا إلى جنب.");
   box.replaceChildren(hint, scroller);
 }
+if (sb) sb.auth.onAuthStateChange(()=>{ window.setTimeout(load,0); });
 load();

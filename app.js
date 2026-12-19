@@ -45,6 +45,9 @@ let pendingConfirmationEmail = "";
 let resendCooldownUntil = 0;
 let resendTimer = null;
 const addingCycleIds = new Set();
+const PAGE = document.body?.dataset.page || "";
+let recoveryMode = false;
+let lastProfileRenderKey = "";
 
 /* ---------- DOM helpers (no innerHTML for data) ---------- */
 function el(tag, className, text) {
@@ -66,13 +69,57 @@ function safeUrl(value) {
 
 function dateFmt(value) {
   if (!value) return "غير معلن";
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return "غير معلن";
-  return new Intl.DateTimeFormat("ar-EG", { dateStyle: "medium" }).format(date);
+  const date = value instanceof Date ? value : parseDeadline(value);
+  if (!date || Number.isNaN(date.getTime())) return "غير معلن";
+  return new Intl.DateTimeFormat("ar-EG", { dateStyle: "medium", timeZone: "Africa/Cairo" }).format(date);
 }
-
+/* Deadline semantics: a date-only closes_on is the END of that day in
+   Cairo, not UTC midnight. A naive timestamp is Cairo wall time. */
+function cairoWallToDate(year, month, day, hour = 23, minute = 59, second = 59) {
+  let utc = Date.UTC(year, month - 1, day, hour, minute, second);
+  for (let i = 0; i < 3; i++) {
+    const parts = new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Cairo", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" }).formatToParts(new Date(utc));
+    const got = Object.fromEntries(parts.map((part) => [part.type, Number(part.value)]));
+    const asUtc = Date.UTC(got.year, got.month - 1, got.day, got.hour, got.minute, got.second);
+    const wanted = Date.UTC(year, month - 1, day, hour, minute, second);
+    const next = utc + (wanted - asUtc);
+    if (next === utc) break;
+    utc = next;
+  }
+  return new Date(utc);
+}
+function parseDeadline(value) {
+  if (!value) return null;
+  if (value instanceof Date) return value;
+  const text = String(value).trim();
+  const dateOnly = text.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (dateOnly) return cairoWallToDate(Number(dateOnly[1]), Number(dateOnly[2]), Number(dateOnly[3]));
+  const naive = text.match(/^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})(?::(\d{2}))?$/);
+  if (naive) return cairoWallToDate(Number(naive[1]), Number(naive[2]), Number(naive[3]), Number(naive[4]), Number(naive[5]), Number(naive[6] || 0));
+  const date = new Date(text);
+  return Number.isNaN(date.getTime()) ? null : date;
+}
+function cairoTodayParts() {
+  const parts = new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Cairo", year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(new Date());
+  return Object.fromEntries(parts.map((part) => [part.type, Number(part.value)]));
+}
 function redirectUrl() {
-  return new URL("index.html", window.location.href).href;
+  return new URL("account.html", window.location.href).href;
+}
+const RETURN_ALLOWLIST = new Set(["index.html", "scholarships.html", "pipeline.html", "overview.html", "calendar.html", "compare.html", "account.html"]);
+function safeReturnPath(value) {
+  if (!value) return "scholarships.html";
+  try {
+    const url = new URL(String(value), window.location.href);
+    const file = url.pathname.split("/").pop() || "index.html";
+    if (url.origin !== window.location.origin || !RETURN_ALLOWLIST.has(file)) return "scholarships.html";
+    return file + url.search;
+  } catch { return "scholarships.html"; }
+}
+function goAccount(reason, returnPath) {
+  const params = new URLSearchParams({ return: safeReturnPath(returnPath || "scholarships.html") });
+  if (reason) params.set("reason", reason);
+  window.location.href = `account.html?${params.toString()}`;
 }
 
 function readLocal(key, fallback) {
@@ -87,21 +134,11 @@ function sanitizeCompareIds(value) {
 }
 function scopedKey(base) { return `${base}:${localScope}`; }
 function readScoped(base, fallback, validate) {
+  /* Legacy unscoped keys are never adopted by an account (shared-device
+     isolation). They are ignored here and only removed by explicit
+     "clear device data". Guest data lives under the guest scope. */
   let raw = null;
   try { raw = localStorage.getItem(scopedKey(base)); } catch { /* private mode */ }
-  if (raw === null && localScope !== "guest") {
-    try {
-      const legacy = localStorage.getItem(base);
-      if (legacy !== null) {
-        raw = legacy;
-        localStorage.setItem(scopedKey(base), legacy);
-        localStorage.removeItem(base);
-      }
-    } catch { /* private mode */ }
-  }
-  if (raw === null && localScope === "guest") {
-    try { raw = localStorage.getItem(base); } catch { /* private mode */ }
-  }
   let value = fallback;
   if (raw !== null) { try { value = JSON.parse(raw) ?? fallback; } catch { value = fallback; } }
   return validate ? validate(value) : value;
@@ -111,7 +148,6 @@ function loadLocalState() {
   compareIds = new Set(sanitizeCompareIds(readScoped("radar-compare", [], sanitizeCompareIds)));
   documentChecks = plainObject(readScoped("radar-document-checks", {}, plainObject));
   migrateDocumentChecks();
-  writeLocal(scopedKey("radar-compare"), [...compareIds]);
 }
 function writeLocal(key, value) {
   try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* private mode */ }
@@ -136,6 +172,7 @@ function docDone(tag) { return Boolean(documentChecks[tag]); }
 function setDocDone(tag, done) {
   documentChecks[tag] = done;
   writeLocal(scopedKey("radar-document-checks"), documentChecks);
+  if (sb && user) sb.rpc("set_document_mark", { p_requirement_tag: tag, p_done: done }).then(({ error }) => { if (error) console.debug("document mark server sync unavailable", error.message); });
   for (const box of document.querySelectorAll("[data-document-check]")) {
     if (box.dataset.documentCheck === tag) box.checked = done;
   }
@@ -144,9 +181,7 @@ function normalized(value) {
   return String(value || "").toLowerCase().replace(/[إأآ]/g, "ا").replace(/ى/g, "ي").replace(/ة/g, "ه").trim();
 }
 function deadlineOf(cycle) {
-  const value = cycle?.closes_at_effective || cycle?.closes_on;
-  const date = value ? new Date(value) : null;
-  return date && !Number.isNaN(date.getTime()) ? date : null;
+  return parseDeadline(cycle?.closes_at_effective || cycle?.closes_on);
 }
 function countdownText(cycle) {
   const deadline = deadlineOf(cycle);
@@ -207,11 +242,16 @@ function setAuthMessage(text) {
   if (msg) msg.textContent = text || "";
 }
 
-function emptyState(title, body) {
+function emptyState(title, body, linkText, href) {
   const box = el("div", "empty");
   const mark = el("span", "empty-mark radar-pulse", "◎");
   mark.setAttribute("aria-hidden", "true");
   box.append(mark, el("strong", "", title), document.createTextNode(body));
+  if (linkText && href) {
+    const link = el("a", "btn btn-ghost detail-btn", linkText);
+    link.href = href;
+    box.append(document.createElement("br"), link);
+  }
   return box;
 }
 
@@ -309,7 +349,7 @@ function renderCards() {
     if (activeFilter === "__closing") {
       const deadline = cycle?.closes_at_effective || cycle?.closes_on;
       if (!deadline) return false;
-      const days = (new Date(deadline).getTime() - Date.now()) / 864e5;
+      const days = ((parseDeadline(deadline)?.getTime() || NaN) - Date.now()) / 864e5;
       if (!Number.isFinite(days) || days < 0 || days > 90) return false;
     }
     const hay = normalized([s.name, s.provider, s.country, s.level, s.fields, s.funding_type, s.funding_coverage]
@@ -321,10 +361,20 @@ function renderCards() {
     return !q || hay.includes(q);
   });
   const sortMode = $("sortSelect")?.value || "deadline";
+  const openness = (s) => {
+    const deadline = deadlineOf(firstCycle(s));
+    if (deadline && deadline.getTime() >= Date.now()) return 0; // open first
+    if (!deadline) return 1; // unpublished cycle next
+    return 2; // closed last
+  };
   list.sort((a, b) => {
+    const group = openness(a) - openness(b);
+    if (group) return group;
     if (sortMode === "compatibility") return compatibility(b, firstCycle(b)).score - compatibility(a, firstCycle(a)).score;
     if (sortMode === "name") return String(a.name || "").localeCompare(String(b.name || ""), "ar");
-    return (deadlineOf(firstCycle(a))?.getTime() || Infinity) - (deadlineOf(firstCycle(b))?.getTime() || Infinity);
+    const da = deadlineOf(firstCycle(a))?.getTime() || Infinity;
+    const db = deadlineOf(firstCycle(b))?.getTime() || Infinity;
+    return openness(a) === 2 ? db - da : da - db;
   });
   if (!list.length) {
     cards.replaceChildren(
@@ -471,8 +521,7 @@ function renderCompare() {
 async function addPipeline(cycleId, button) {
   if (!Number.isInteger(cycleId) || cycleId <= 0 || addingCycleIds.has(cycleId)) return;
   if (!user) {
-    setAuthMessage("سجّل الدخول أولًا لتتابع المنحة.");
-    openAccountModal();
+    goAccount("follow", "scholarships.html");
     return;
   }
   addingCycleIds.add(cycleId);
@@ -494,6 +543,14 @@ async function addPipeline(cycleId, button) {
       button.disabled = false;
       button.textContent = "تابع هذه المنحة";
     }
+  }
+}
+
+function updateSavedButtons() {
+  for (const button of document.querySelectorAll("[data-add]")) {
+    const saved = pipelineByCycle.has(Number(button.dataset.add));
+    button.disabled = saved || addingCycleIds.has(Number(button.dataset.add));
+    button.textContent = saved ? "✓ محفوظة في قائمتي" : "تابع هذه المنحة";
   }
 }
 
@@ -532,7 +589,7 @@ async function loadPipeline() {
       lastPipeline = null;
       renderCalendar();
       cards?.replaceChildren(
-        emptyState("قائمتك فارغة بعد", "اختر منحة من صفحة المنح واضغط «تابع هذه المنحة» لتبدأ مسارك.")
+        emptyState("قائمتك فارغة بعد", "اختر منحة من صفحة المنح واضغط «تابع هذه المنحة» لتبدأ مسارك.", "تصفح المنح", "scholarships.html")
       );
       return;
     }
@@ -595,7 +652,7 @@ async function loadPipeline() {
       }
       return article;
     }));
-    renderCards();
+    updateSavedButtons();
   } catch (error) {
     console.error(error);
     if (!user || user.id !== requestedUserId) return;
@@ -622,6 +679,36 @@ function fillProfileForm() {
   $("profileAge").value = profile.age ?? "";
   $("profileNationality").value = profile.nationality || "";
 }
+async function syncProtectedUserState() {
+  if (!sb || !user) return;
+  const uid = user.id;
+  try {
+    const [marksRes, compareRes] = await Promise.all([
+      sb.from("checklist").select("requirement_tag,done").eq("user_id", uid).eq("scope", "student"),
+      sb.from("compare_selection").select("scholarship_id,position").eq("user_id", uid).order("position"),
+    ]);
+    if (!user || user.id !== uid) return;
+    if (!marksRes.error && Array.isArray(marksRes.data)) {
+      for (const row of marksRes.data) documentChecks[row.requirement_tag] = Boolean(row.done);
+      writeLocal(scopedKey("radar-document-checks"), documentChecks);
+      for (const box of document.querySelectorAll("[data-document-check]")) box.checked = Boolean(documentChecks[box.dataset.documentCheck]);
+      // Upload account-scoped local marks the server does not have yet.
+      const serverTags = new Set(marksRes.data.map((r) => r.requirement_tag));
+      for (const [tag, done] of Object.entries(documentChecks)) {
+        if (done && !serverTags.has(tag)) sb.rpc("set_document_mark", { p_requirement_tag: tag, p_done: true }).then(() => {});
+      }
+    }
+    if (!compareRes.error && Array.isArray(compareRes.data)) {
+      if (compareRes.data.length) {
+        compareIds = new Set(compareRes.data.map((r) => Number(r.scholarship_id)).filter(Boolean).slice(0, 3));
+        writeLocal(scopedKey("radar-compare"), [...compareIds]);
+      } else if (compareIds.size) {
+        sb.rpc("set_compare_selection", { p_scholarship_ids: [...compareIds] }).then(() => {});
+      }
+      if (PAGE === "scholarships") renderCompare();
+    }
+  } catch (error) { console.debug("protected user state sync unavailable", error); }
+}
 async function loadProfile() {
   const requestedUserId = user?.id || null;
   const local = plainObject(readScoped("radar-profile-local", {}, plainObject));
@@ -635,7 +722,11 @@ async function loadProfile() {
     else if (error) console.error(error);
   }
   fillProfileForm();
-  renderCards();
+  const key = JSON.stringify(profile);
+  if (PAGE === "scholarships" && key !== lastProfileRenderKey) {
+    lastProfileRenderKey = key;
+    renderCards();
+  }
 }
 async function handleProfileSubmit(event) {
   event.preventDefault();
@@ -667,26 +758,34 @@ async function handleProfileSubmit(event) {
     msg.textContent = error || savedProfile?.length !== 1 ? "حُفظ العمر والجنسية على الجهاز، لكن تعذر حفظ ملف الحساب الآن." : "حُفظ ملفك في حسابك، والعمر والجنسية على هذا الجهاز فقط.";
     if (error) console.error(error);
   }
-  renderCards();
+  lastProfileRenderKey = JSON.stringify(profile);
+  if (PAGE === "scholarships") renderCards();
 }
 
 /* ---------- Auth UI ---------- */
 function renderAuth() {
-  if ($("authBox")) $("authBox").textContent = user?.email || "";
-  $("authForm")?.classList.toggle("hidden", Boolean(user));
-  $("authTabs")?.classList.toggle("hidden", Boolean(user));
+  const authBox = $("authBox");
+  if (authBox) {
+    authBox.replaceChildren();
+    const link = el("a", "auth-chip-link", user?.email || "تسجيل الدخول");
+    link.href = "account.html";
+    link.title = user?.email || "تسجيل الدخول";
+    authBox.append(link);
+  }
+  $("authForm")?.classList.toggle("hidden", Boolean(user) || recoveryMode);
+  $("authTabs")?.classList.toggle("hidden", Boolean(user) || recoveryMode);
   const authCardTitle = $("authCardTitle");
-  if (authCardTitle) authCardTitle.textContent = user ? "أنت مسجل الدخول" : "حسابك في رادار المنح";
-  $("logout")?.classList.toggle("hidden", !user);
+  if (authCardTitle) authCardTitle.textContent = recoveryMode ? "استعادة كلمة السر" : user ? "أنت مسجل الدخول" : "حسابك في رادار المنح";
+  $("logout")?.classList.toggle("hidden", !user || recoveryMode);
+  $("accountTools")?.classList.toggle("hidden", !user || recoveryMode);
+  $("resetForm")?.classList.toggle("hidden", !recoveryMode);
   const heroCta = $("heroAuthCta");
   if (heroCta) {
     heroCta.textContent = user ? "✓ تم تسجيل دخولك — اذهب إلى قائمتي" : "أنشئ حسابك مجانًا";
-    heroCta.href = user ? "pipeline.html" : "#account";
+    heroCta.href = user ? "pipeline.html" : "account.html";
   }
-  if (user) {
-    hideCheckEmail();
-    $("resetForm")?.classList.add("hidden");
-  } else {
+  if (user) hideCheckEmail();
+  else if (PAGE === "pipeline" || PAGE === "calendar") {
     clearPipeline("سجّل الدخول لعرض المنح التي تتابعها.");
   }
 }
@@ -740,6 +839,10 @@ async function handleAuthSubmit(event) {
   const mode = event.submitter?.dataset.mode || "login";
   const email = $("email").value.trim();
   const password = $("password").value;
+  if (mode === "signup" && password.length < 10) {
+    setAuthMessage("كلمة السر يجب أن تكون 10 أحرف على الأقل.");
+    return;
+  }
   setAuthBusy(true);
   setAuthMessage(mode === "signup" ? "جارٍ إنشاء الحساب…" : "جارٍ تسجيل الدخول…");
   try {
@@ -776,7 +879,7 @@ async function handleAuthSubmit(event) {
     } else if (message.includes("invite")) {
       setAuthMessage("كود الدعوة غير صحيح أو مستخدم من قبل. النسخة التجريبية بالدعوات فقط.");
     } else if (message.includes("password")) {
-      setAuthMessage("كلمة السر لا تستوفي الشروط. استخدم 8 أحرف على الأقل.");
+      setAuthMessage("كلمة السر لا تستوفي الشروط. استخدم 10 أحرف على الأقل.");
     } else {
       setAuthMessage("تعذر إتمام العملية. تحقق من البيانات وحاول مرة أخرى.");
     }
@@ -836,8 +939,8 @@ async function handleResetSubmit(event) {
   if (resetBusy || !sb) return;
   const password = $("newPassword").value;
   const confirmation = $("confirmPassword").value;
-  if (password.length < 8) {
-    setAuthMessage("كلمة السر الجديدة يجب أن تكون 8 أحرف على الأقل.");
+  if (password.length < 10) {
+    setAuthMessage("كلمة السر الجديدة يجب أن تكون 10 أحرف على الأقل.");
     return;
   }
   if (password !== confirmation) {
@@ -849,7 +952,8 @@ async function handleResetSubmit(event) {
   try {
     const { error } = await sb.auth.updateUser({ password });
     if (error) throw error;
-    $("resetForm").classList.add("hidden");
+    recoveryMode = false;
+    renderAuth();
     setAuthMessage("تم تعيين كلمة السر الجديدة. يمكنك الآن متابعة المنح.");
     window.history.replaceState(null, "", window.location.pathname + window.location.search);
   } catch (error) {
@@ -881,66 +985,126 @@ async function handleLogout() {
 }
 
 
-/* ---------- Account modal (homepage) ---------- */
-let accountReturnFocus = null;
-function openAccountModal() {
-  const modal = $("accountModal");
-  if (!modal) { window.location.href = "index.html#account"; return; }
-  if (!modal.classList.contains("hidden")) return;
-  accountReturnFocus = document.activeElement;
-  modal.classList.remove("hidden");
-  document.body.classList.add("modal-open");
-  if (window.location.hash !== "#account") history.pushState(null, "", "#account");
-  const dialog = $("account");
-  const first = dialog?.querySelector("#accountClose") || dialog;
-  (first || dialog)?.focus();
+/* ---------- Account tools ---------- */
+function accountToolsMessage(text) { const m = $("accountToolsMsg"); if (m) m.textContent = text || ""; }
+async function handleChangePassword(event) {
+  event.preventDefault();
+  if (!sb || !user) return;
+  const password = $("changePassword").value;
+  if (password.length < 10) { accountToolsMessage("كلمة السر يجب أن تكون 10 أحرف على الأقل."); return; }
+  const { error } = await sb.auth.updateUser({ password });
+  $("changePassword").value = "";
+  accountToolsMessage(error ? "تعذر تغيير كلمة السر الآن." : "تم تغيير كلمة السر.");
+  if (error) console.error(error);
 }
-function closeAccountModal() {
-  const modal = $("accountModal");
-  if (!modal || modal.classList.contains("hidden")) return;
-  modal.classList.add("hidden");
-  document.body.classList.remove("modal-open");
-  if (window.location.hash === "#account") history.pushState(null, "", window.location.pathname + window.location.search);
-  accountReturnFocus?.focus?.();
+async function handleLogoutAll() {
+  if (!sb || !user) return;
+  const { error } = await sb.auth.signOut({ scope: "global" });
+  accountToolsMessage(error ? "تعذر تسجيل الخروج من كل الجلسات الآن." : "تم تسجيل الخروج من كل الجلسات.");
+  if (error) console.error(error);
 }
-function wireAccountModal() {
-  const modal = $("accountModal");
-  if (!modal) return;
-  for (const link of document.querySelectorAll('a[href="#account"]')) {
-    link.addEventListener("click", (event) => {
-      if (link.id === "heroAuthCta" && user) return; // signed-in CTA goes to pipeline.html
-      event.preventDefault();
-      openAccountModal();
-    });
+async function handleExportData() {
+  if (!sb || !user) return;
+  accountToolsMessage("جارٍ تجهيز نسخة بياناتك…");
+  try {
+    const [profileRes, pipelineRes, reportsRes] = await Promise.all([
+      sb.from("profiles").select("*").eq("user_id", user.id),
+      sb.from("pipeline").select("*").eq("user_id", user.id),
+      sb.from("reports").select("*").eq("user_id", user.id),
+    ]);
+    const failed = [profileRes, pipelineRes, reportsRes].find((r) => r.error);
+    if (failed) throw failed.error;
+    const payload = {
+      exported_at: new Date().toISOString(),
+      account: { id: user.id, email: user.email },
+      profile: profileRes.data || [],
+      pipeline: pipelineRes.data || [],
+      reports: reportsRes.data || [],
+      device_only: {
+        profile_local: readScoped("radar-profile-local", {}, plainObject),
+        compare_ids: [...compareIds],
+        document_checks: documentChecks,
+        notes: readScoped("radar-notes", {}, plainObject),
+      },
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url; a.download = "scholarship-radar-my-data.json";
+    document.body.append(a); a.click(); a.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    accountToolsMessage("نزّلت نسخة بياناتك JSON.");
+  } catch (error) {
+    console.error(error);
+    accountToolsMessage("تعذر تصدير البيانات الآن.");
   }
-  $("accountClose")?.addEventListener("click", closeAccountModal);
-  modal.querySelector("[data-account-close]")?.addEventListener("click", closeAccountModal);
-  document.addEventListener("keydown", (event) => {
-    if (modal.classList.contains("hidden")) return;
-    if (event.key === "Escape") { event.preventDefault(); closeAccountModal(); return; }
-    if (event.key !== "Tab") return;
-    const focusable = [...modal.querySelectorAll('a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])')]
-      .filter((node) => node.offsetParent !== null);
-    if (!focusable.length) return;
-    const first = focusable[0], last = focusable[focusable.length - 1];
-    if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
-    else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
-  });
-  window.addEventListener("hashchange", () => {
-    if (window.location.hash === "#account") openAccountModal();
-    else closeAccountModal();
-  });
-  if (window.location.hash === "#account") openAccountModal();
+}
+async function handleDeleteAccount() {
+  if (!sb || !user) return;
+  if ($("deleteConfirm").value.trim() !== "DELETE") {
+    accountToolsMessage("اكتب DELETE بالضبط لتأكيد حذف الحساب.");
+    return;
+  }
+  /* Self-deletion needs a server-side RPC (delete_my_account) running as
+     the authenticated user; the anon client cannot delete auth users.
+     Never fake success if the RPC is not installed yet. */
+  const { error } = await sb.rpc("delete_my_account");
+  if (error) {
+    console.error(error);
+    accountToolsMessage("حذف الحساب الذاتي غير مفعّل في قاعدة البيانات بعد. لم يُحذف حسابك؛ تواصل مع إدارة النسخة التجريبية لطلب الحذف.");
+    return;
+  }
+  await sb.auth.signOut({ scope: "global" }).catch(() => {});
+  accountToolsMessage("تم حذف حسابك.");
 }
 
 /* ---------- Wiring ---------- */
+function syncCatalogUrl() {
+  if (PAGE !== "scholarships") return;
+  const params = new URLSearchParams();
+  const q = $("searchInput")?.value.trim();
+  if (q) params.set("q", q);
+  if (activeFilter) params.set("filter", activeFilter);
+  const sort = $("sortSelect")?.value;
+  if (sort && sort !== "deadline") params.set("sort", sort);
+  const query = params.toString();
+  history.replaceState(null, "", window.location.pathname + (query ? `?${query}` : ""));
+}
+function applyCatalogUrl() {
+  if (PAGE !== "scholarships") return;
+  const params = new URLSearchParams(window.location.search);
+  const q = params.get("q") || "";
+  if ($("searchInput")) $("searchInput").value = q.slice(0, 120);
+  const allowedFilters = new Set(["", "__master", "__phd", "__closing", "__confirmed"]);
+  activeFilter = allowedFilters.has(params.get("filter") || "") ? (params.get("filter") || "") : "";
+  for (const chip of document.querySelectorAll(".chip[data-filter]")) {
+    const active = (chip.dataset.filter || "") === activeFilter;
+    chip.classList.toggle("is-active", active);
+    chip.setAttribute("aria-pressed", active ? "true" : "false");
+  }
+  const sort = params.get("sort");
+  if ($("sortSelect") && ["deadline", "compatibility", "name"].includes(sort)) $("sortSelect").value = sort;
+}
 function wireEvents() {
+  let searchTimer = null;
   $("heroSearch")?.addEventListener("submit", (event) => {
     event.preventDefault();
+    const q = $("searchInput")?.value.trim() || "";
+    if (PAGE === "home") {
+      const params = new URLSearchParams();
+      if (q) params.set("q", q);
+      if (activeFilter) params.set("filter", activeFilter);
+      window.location.href = "scholarships.html" + (params.toString() ? `?${params}` : "");
+      return;
+    }
+    syncCatalogUrl();
     renderCards();
-    $("scholarships")?.scrollIntoView({ behavior: "smooth" });
   });
-  $("searchInput")?.addEventListener("input", renderCards);
+  $("searchInput")?.addEventListener("input", () => {
+    if (PAGE !== "scholarships") return;
+    window.clearTimeout(searchTimer);
+    searchTimer = window.setTimeout(() => { syncCatalogUrl(); renderCards(); }, 180);
+  });
 
   for (const chip of document.querySelectorAll(".chip[data-filter]")) {
     chip.setAttribute("aria-pressed", chip.classList.contains("is-active") ? "true" : "false");
@@ -952,23 +1116,35 @@ function wireEvents() {
       chip.classList.add("is-active");
       chip.setAttribute("aria-pressed", "true");
       activeFilter = chip.dataset.filter || "";
+      if (PAGE === "home") {
+        const params = new URLSearchParams();
+        const q = $("searchInput")?.value.trim();
+        if (q) params.set("q", q);
+        if (activeFilter) params.set("filter", activeFilter);
+        window.location.href = "scholarships.html" + (params.toString() ? `?${params}` : "");
+        return;
+      }
+      syncCatalogUrl();
       renderCards();
-      $("scholarships")?.scrollIntoView({ behavior: "smooth" });
     });
   }
 
-  $("sortSelect")?.addEventListener("change", renderCards);
+  $("sortSelect")?.addEventListener("change", () => { syncCatalogUrl(); renderCards(); });
   $("profileForm")?.addEventListener("submit", handleProfileSubmit);
   $("clearProfile")?.addEventListener("click", () => {
     try {
-      localStorage.removeItem(scopedKey("radar-profile-local"));
-      if (localScope === "guest") localStorage.removeItem("radar-profile-local");
+      for (const base of ["radar-profile-local", "radar-compare", "radar-document-checks", "radar-notes"]) {
+        localStorage.removeItem(scopedKey(base));
+        localStorage.removeItem(base); // legacy unscoped, shared-device safety
+      }
+      compareIds = new Set();
+      documentChecks = {};
     } catch {
       $("profileMsg").textContent = "تعذر مسح بيانات الجهاز من هذا المتصفح.";
       return;
     }
     profile = {};
-    fillProfileForm(); renderCards();
+    fillProfileForm(); if (PAGE === "scholarships") renderCards();
     $("profileMsg").textContent = "مُسحت بيانات الجهاز لهذا الحساب. بيانات الحساب المحفوظة لم تُحذف.";
   });
   $("cards")?.addEventListener("click", (event) => {
@@ -989,6 +1165,7 @@ function wireEvents() {
       }
       event.target.checked ? compareIds.add(id) : compareIds.delete(id);
       writeLocal(scopedKey("radar-compare"), [...compareIds]);
+      if (sb && user) sb.rpc("set_compare_selection", { p_scholarship_ids: [...compareIds] }).then(({ error }) => { if (error) console.debug("compare server sync unavailable", error.message); });
       renderCompare();
     }
   });
@@ -997,7 +1174,7 @@ function wireEvents() {
     if (!form) return;
     event.preventDefault();
     const msg = form.querySelector(".msg");
-    if (!user || !sb) { setAuthMessage("سجّل الدخول أولًا لإرسال بلاغ."); openAccountModal(); return; }
+    if (!user || !sb) { goAccount("report", "scholarships.html"); return; }
     const message = form.elements.message.value.trim();
     const scholarshipId = Number(form.dataset.reportScholarship);
     if (!Number.isInteger(scholarshipId) || scholarshipId <= 0 || message.length < 3) {
@@ -1047,6 +1224,10 @@ function wireEvents() {
   $("resendConfirmation")?.addEventListener("click", handleResendConfirmation);
   $("resetForm")?.addEventListener("submit", handleResetSubmit);
   $("logout")?.addEventListener("click", handleLogout);
+  $("changePasswordForm")?.addEventListener("submit", handleChangePassword);
+  $("logoutAll")?.addEventListener("click", handleLogoutAll);
+  $("exportData")?.addEventListener("click", handleExportData);
+  $("deleteAccount")?.addEventListener("click", handleDeleteAccount);
 
   // Correct password-manager hint for the action the user is about to take.
   for (const button of $("authForm")?.querySelectorAll("[data-mode]") || []) {
@@ -1058,42 +1239,79 @@ function wireEvents() {
   }
 }
 
+function showReturnNotice() {
+  if (PAGE !== "account") return;
+  const params = new URLSearchParams(window.location.search);
+  const reason = params.get("reason");
+  const notice = $("returnNotice");
+  if (!notice || !reason) return;
+  const messages = {
+    follow: "سجّل الدخول أولًا لتتابع المنحة، ثم ارجع لصفحة المنح وأكمل من حيث وقفت.",
+    report: "سجّل الدخول أولًا لإرسال البلاغ، ثم ارجع لصفحة المنح وأكمل من حيث وقفت.",
+  };
+  if (!messages[reason]) return;
+  notice.replaceChildren(document.createTextNode(messages[reason] + " "));
+  const back = el("a", "", "العودة إلى المنح");
+  back.href = safeReturnPath(params.get("return"));
+  notice.append(back);
+  notice.classList.remove("hidden");
+}
 function init() {
   loadLocalState();
+  applyCatalogUrl();
   wireEvents();
-  wireAccountModal();
+  showReturnNotice();
   fillProfileForm();
   renderAuth();
-  renderCompare();
-  loadScholarships();
+  if (PAGE === "scholarships") renderCompare();
+  const needsCatalog = ["scholarships", "pipeline", "calendar"].includes(PAGE);
+  if (needsCatalog) loadScholarships();
   if (!sb) {
     setAuthMessage("الإعدادات غير مكتملة بعد.");
-    clearPipeline("سجّل الدخول لعرض المنح التي تتابعها.");
+    if (PAGE === "pipeline" || PAGE === "calendar") clearPipeline("سجّل الدخول لعرض المنح التي تتابعها.");
     return;
   }
   // Single source of truth for auth state (fires INITIAL_SESSION on load).
   sb.auth.onAuthStateChange((event, session) => {
+    const previousUserId = user?.id || null;
     user = session?.user || null;
     const nextScope = user?.id || "guest";
-    if (nextScope !== localScope) {
+    const scopeChanged = nextScope !== localScope;
+    if (scopeChanged) {
       localScope = nextScope;
       loadLocalState();
+      lastProfileRenderKey = "";
       fillProfileForm();
-      renderCompare();
-      renderCards();
+      if (PAGE === "scholarships") renderCompare();
     }
     if (event === "PASSWORD_RECOVERY") {
-      $("resetForm")?.classList.remove("hidden");
+      recoveryMode = true;
       setAuthMessage("عيّن كلمة سر جديدة لحسابك.");
-      openAccountModal();
+      if (PAGE !== "account") {
+        window.location.href = "account.html" + window.location.search + window.location.hash;
+        return;
+      }
     } else if (event === "SIGNED_OUT") {
+      recoveryMode = false;
       pendingConfirmationEmail = "";
       hideCheckEmail();
     }
     renderAuth();
-    if (event === "PASSWORD_RECOVERY") $("resetForm")?.classList.remove("hidden");
     // Defer data calls out of the auth callback to avoid client deadlocks.
-    window.setTimeout(() => { loadProfile(); loadPipeline(); }, 0);
+    // Page-aware: home loads nothing; account loads profile only;
+    // scholarships loads profile+pipeline; pipeline/calendar pipeline only.
+    // Auth events never rebuild the 50 cards unless the account scope
+    // actually changed on the scholarships page.
+    window.setTimeout(() => {
+      if (PAGE === "account" || PAGE === "scholarships") loadProfile();
+      if (user && ["scholarships", "pipeline", "calendar", "account"].includes(PAGE)) syncProtectedUserState();
+      if (["scholarships", "pipeline", "calendar"].includes(PAGE)) {
+        if (user) loadPipeline();
+        else clearPipeline("سجّل الدخول لعرض المنح التي تتابعها.");
+      }
+      if (scopeChanged && PAGE === "scholarships" && scholarshipsLoaded) renderCards();
+      void previousUserId;
+    }, 0);
   });
 }
 
@@ -1146,18 +1364,18 @@ function renderCalendar() {
   const box = $("calendarBox");
   if (!box) return;
   if (!user) {
-    box.replaceChildren(emptyState("سجّل الدخول لترى تقويمك", "بعد تسجيل الدخول ومتابعة منحة، تظهر هنا مواعيد إغلاقها وبدء تجهيز مستنداتها."));
+    box.replaceChildren(emptyState("سجّل الدخول لترى تقويمك", "بعد تسجيل الدخول ومتابعة منحة، تظهر هنا مواعيد إغلاقها وبدء تجهيز مستنداتها.", "تسجيل الدخول", "account.html?return=calendar.html"));
     return;
   }
   if (!lastPipeline?.data?.length) {
-    box.replaceChildren(emptyState("تقويمك فارغ بعد", "تابع منحة من صفحة المنح، وستظهر مواعيدها هنا شهرًا بشهر."));
+    box.replaceChildren(emptyState("تقويمك فارغ بعد", "تابع منحة من صفحة المنح، وستظهر مواعيدها هنا شهرًا بشهر.", "تصفح المنح", "scholarships.html"));
     return;
   }
   if (!calendarView) calendarView = window.matchMedia("(max-width: 700px)").matches ? "upcoming" : "month";
   const events = pipelineEvents().sort((a, b) => a.at - b.at);
   if (!calendarCursor) {
-    const now = new Date();
-    calendarCursor = new Date(now.getFullYear(), now.getMonth(), 1);
+    const todayParts = cairoTodayParts();
+    calendarCursor = new Date(todayParts.year, todayParts.month - 1, 1);
   }
   const year = calendarCursor.getFullYear(), month = calendarCursor.getMonth();
   const wrap = el("div", "card calendar-card");
@@ -1206,7 +1424,8 @@ function renderCalendar() {
   nav.append(prev, next);
   wrap.append(nav);
 
-  const monthEvents = events.filter((ev) => ev.at.getFullYear() === year && ev.at.getMonth() === month);
+  const cairoPartsOf = (date) => Object.fromEntries(new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Cairo", year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(date).map((part) => [part.type, Number(part.value)]));
+  const monthEvents = events.filter((ev) => { const p = cairoPartsOf(ev.at); return p.year === year && p.month === month + 1; });
   if (!monthEvents.length) {
     const startOfToday = new Date(); startOfToday.setHours(0, 0, 0, 0);
     const upcomingCount = events.filter((ev) => ev.at >= startOfToday).length;
@@ -1230,10 +1449,10 @@ function renderCalendar() {
   for (let i = 0; i < firstOffset; i++) grid.append(el("div", "calendar-cell empty"));
   for (let day = 1; day <= daysInMonth; day++) {
     const cell = el("div", "calendar-cell" +
-      (today.getFullYear() === year && today.getMonth() === month && today.getDate() === day ? " today" : ""));
+      ((() => { const p = cairoTodayParts(); return p.year === year && p.month === month + 1 && p.day === day; })() ? " today" : ""));
     cell.append(el("span", "calendar-num", String(day)));
     for (const ev of monthEvents) {
-      if (ev.at.getDate() === day) {
+      if (cairoPartsOf(ev.at).day === day) {
         const a = el("a", "calendar-event " + ev.kind, ev.label);
         a.href = `scholarship.html?id=${encodeURIComponent(ev.s.id)}`;
         a.title = ev.label;

@@ -3,36 +3,79 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="مسودة شروط استخدام رادار المنح للنسخة التجريبية المحدودة.">
+<meta name="theme-color" content="#102C27">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' https://fonts.googleapis.com 'unsafe-inline'; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self' https://ztyrzvubfzlkkuajcmwe.supabase.co wss://ztyrzvubfzlkkuajcmwe.supabase.co; object-src 'none'; base-uri 'self'; form-action 'self'">
 <title>الشروط | رادار المنح</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='28' fill='%23102C27'/%3E%3Ccircle cx='32' cy='32' r='20' fill='none' stroke='%23DCE8E1' stroke-width='3'/%3E%3Ccircle cx='32' cy='32' r='11' fill='none' stroke='%23C5A46D' stroke-width='3'/%3E%3Ccircle cx='42' cy='22' r='4' fill='%23C5A46D'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="styles.css">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js" integrity="sha384-52qrr4g2otI6DO3GY9aVkrMvpcIQmZsUFXzMF3SqV/x7cWDxfdXmNBaNj1lio1MV" crossorigin="anonymous"></script>
+<script src="config.js"></script>
 </head>
-<body>
+<body data-page="terms">
 <header class="mini-header">
-  <a class="brand" href="index.html" aria-label="رادار المنح — الرئيسية"><span class="brand-mark" aria-hidden="true"><i></i></span><span>رادار المنح<small>Scholarship Radar</small></span></a>
-  <nav aria-label="تنقل الصفحات">
-    <a href="index.html#scholarships">المنح</a>
-    <a href="pipeline.html">قائمتي</a>
-    <a href="overview.html">رؤية عامة</a>
-    <a href="calendar.html">التقويم</a>
-    <a href="index.html#compare">المقارنة</a>
-    <a href="index.html#account">حسابي</a>
-  </nav>
+<a class="brand" href="index.html"><span class="brand-mark" aria-hidden="true"><i></i></span><span>رادار المنح<small>Scholarship Radar</small></span></a>
+<nav aria-label="التنقل الرئيسي">
+<a data-nav="home" href="index.html">الرئيسية</a>
+<a data-nav="scholarships" href="scholarships.html">المنح</a>
+<a data-nav="pipeline" href="pipeline.html">قائمتي</a>
+<a data-nav="overview" href="overview.html">رؤية عامة</a>
+<a data-nav="calendar" href="calendar.html">التقويم</a>
+<a data-nav="compare" href="compare.html">المقارنة</a>
+<a data-nav="account" href="account.html">حسابي</a>
+<a data-nav="terms" href="terms.html">الشروط</a>
+<a data-nav="privacy" href="privacy.html">الخصوصية</a>
+</nav>
+<div id="authBox" class="auth-chip"></div>
 </header>
 <main class="legal">
-<p class="beta-badge">مسودة للنسخة التجريبية</p>
+<p class="beta-badge">مسودة للنسخة التجريبية — ليست نسخة نهائية</p>
 <h1>شروط الاستخدام</h1>
-<p>رادار المنح أداة تنظيم وإرشاد في مرحلة تجريبية محدودة حتى 50 مستخدمًا. المعلومات المعروضة للمساعدة على المتابعة، والمصدر الرسمي للمنحة هو المرجع النهائي للشروط والمواعيد.</p>
-<p>لا نضمن الأهلية أو القبول أو استمرار أي منحة. يجب التحقق من الصفحة الرسمية قبل أي قرار أو تقديم.</p>
-<p>لا توجد مدفوعات في النسخة التجريبية الحالية، ولا نطلب رفع مستندات حساسة. قد تتغير الميزات أو تتوقف التجربة مع إشعار معقول عند الإمكان.</p>
-<p>تنبيهات البريد قبل المواعيد مخطط لها وليست مفعّلة بعد؛ لا تعتمد على تنبيه لم يصلك، وتابع مواعيدك داخل الموقع ومن المصدر الرسمي.</p>
-<p>يُحظر إساءة استخدام الحساب أو محاولة الوصول إلى بيانات مستخدم آخر. يمكن طلب حذف الحساب والبيانات المرتبطة به من بريد الحساب عبر نفس وسيلة التواصل التي وصلتك منها دعوة النسخة التجريبية.</p>
+<p><strong>النسخة:</strong> مسودة 0.2، أُعدّت في 19 ديسمبر 2026. <strong>السريان:</strong> هذه المسودة لا تسري كشروط نهائية على مستخدمين مدعوين إلا بعد نشر بريد تواصل ثابت، ومراجعة قانونية مصرية مختصة، وإعلان تاريخ سريان صريح هنا. حتى ذلك الحين هي وصف صادق لطريقة عمل التجربة الحالية وحدودها، وليست استشارة قانونية.</p>
+<p><strong>المشغّل ووسيلة التواصل:</strong> رادار المنح مشروع فردي في مرحلة تجريبية، وليس شركة مسجلة ولا جهة مانحة للمنح. بريد التواصل الثابت للدعم وحقوق البيانات: <strong>[يُنشر هنا قبل إرسال أي دعوات — لم يُعتمد بريد عام بعد]</strong>. لا تعتمد على وسيلة تواصل مؤقتة وحدها لحقوق الحذف أو التصدير.</p>
+
+<h2>ما الخدمة وما ليست</h2>
+<p>رادار المنح أداة تنظيم وإرشاد في نسخة تجريبية محدودة حتى 50 مستخدمًا بدعوات فردية. يساعدك على متابعة منح ومواعيد ومستندات وخطوات، لكنه لا يقدّم طلبات نيابة عنك، ولا يضمن الأهلية أو القبول أو استمرار أي منحة أو مبلغها أو موعدها.</p>
+<p>المصدر الرسمي لكل منحة هو المرجع النهائي للشروط والمواعيد والمستندات. تحقق من الصفحة الرسمية قبل أي قرار أو تقديم أو دفع لأي جهة.</p>
+
+<h2>المواعيد المؤكدة والمتوقعة والتوافق</h2>
+<ul>
+  <li><strong>موعد مؤكد:</strong> موعد منشور في مصدر رسمي راجعناه، مع تاريخ آخر تحقق نعرفه. قد تغيّره الجهة المانحة بعد ذلك دون أن نعلم فورًا.</li>
+  <li><strong>موعد متوقع:</strong> تقدير مبني على دورة سابقة أو نمط معتاد، وليس موعدًا رسميًا. لا تبنِ عليه التزامًا لا يمكن التراجع عنه.</li>
+  <li><strong>درجة/حالة التوافق:</strong> حساب أولي لقواعد معلنة من بيانات ملفك والمنحة، وليست احتمالية قبول ولا قرار أهلية نهائيًا، وقد تخطئ عند نقص البيانات أو قِدمها.</li>
+</ul>
+<p>قد تحتوي البيانات على أخطاء أو تأخر تحديث رغم المراجعة. إذا لاحظت خطأ، أبلغنا من داخل الموقع، وسنصحح ما يثبت من المصدر الرسمي.</p>
+
+<h2>الحساب وكود الدعوة</h2>
+<ul>
+  <li>حساب واحد للشخص، وبريد صحيح تملكه، وكلمة سر تحافظ عليها. أنت مسؤول عن نشاط حسابك ما لم يكن بسبب خلل من جانبنا.</li>
+  <li>كود الدعوة شخصي ولمرة واحدة؛ لا تبعه ولا تشاركه ولا تنشره، ولا تحاول تجاوز حد 50 مستخدمًا أو إنشاء حسابات متعددة للالتفاف عليه.</li>
+  <li>السن: لم يُحسم بعد حد سن نهائي للتجربة. حتى يُعلن خلاف ذلك هنا، لا تنشئ حسابًا إن كنت دون 18 عامًا.</li>
+  <li>يُحظر انتحال شخصية غيرك، أو محاولة الوصول إلى بيانات مستخدم آخر، أو كشط الموقع بما يرهق الخدمة، أو إغراق البلاغات، أو كتابة بيانات حساسة لغيرك في أي خانة حرة.</li>
+</ul>
+
+<h2>التعليق والإنهاء وإيقاف التجربة</h2>
+<p>قد نعلّق حسابًا أو ننهيه عند إساءة استخدام موثقة، أو محاولة وصول لبيانات غيرك، أو مشاركة كود دعوة، أو ما يهدد أمان الخدمة أو مستخدميها. عند الإمكان نخطرك بالسبب ونتيح اعتراضًا عبر بريد التواصل الثابت بعد نشره؛ وقد يكون الإيقاف فوريًا قبل الإخطار عند خطر أمني عاجل.</p>
+<p>قد تتغير الميزات أو تتوقف التجربة كلها. عند الإمكان نعلن ذلك قبلها بمهلة معقولة ونتيح طلب تصدير بيانات حسابك أو حذفها وفق <a href="privacy.html">سياسة الخصوصية</a>. لا توجد مدفوعات في النسخة التجريبية الحالية، ولا نطلب رفع مستندات هوية أو مستندات حساسة؛ أي دفع مستقبلي يحتاج شروطًا منفصلة قبل أي تحصيل.</p>
+
+<h2>رسائل الحساب وتنبيهات المواعيد</h2>
+<p>رسائل تأكيد الحساب واستعادة كلمة السر ضرورية لتشغيل الحساب. أما تنبيهات المواعيد بالبريد فمخطط لها وليست مفعّلة بعد؛ لا تعتمد على تنبيه لم يصلك، وتابع مواعيدك داخل الموقع ومن المصدر الرسمي. عند تفعيلها ستكون اختيارية باشتراك منفصل صريح، ويمكن إيقافها دون حذف الحساب، ولن يُعد إنشاء الحساب وحده موافقة على تنبيهات أو تسويق.</p>
+
+<h2>محتواك ومحتوى الرادار</h2>
+<p>ملاحظاتك وخطواتك وبلاغاتك ملكك. باستخدامك ميزة البلاغ تمنحنا إذنًا محدودًا لمراجعة البلاغ واستخدامه في تصحيح بيانات المنح، وقد نحتفظ بصورة مجهولة الهوية منه بعد حذف الحساب إن لزم لتوثيق التصحيح. تنظيم قاعدة بيانات الرادار ونصوصه الإرشادية لا يجوز نسخها تجاريًا بالجملة؛ أما حقائق المنح وروابط مصادرها الرسمية فليست ملكًا حصريًا لنا.</p>
+
+<h2>حدود المسؤولية والقانون</h2>
+<p>تُقدَّم التجربة المجانية كما هي، بلا ضمان خلوها من الأخطاء أو التوقف. لا نتحمل مسؤولية قرار تقديم أو فوات موعد اعتمدت فيه على موعد متوقع أو على بيانات لم تتحقق منها من المصدر الرسمي. لا يلغي أي بند هنا حقًا لا يجوز التنازل عنه قانونًا، ولا يعفينا من مسؤولية إهمالنا في حماية بياناتك. القانون الحاكم وآلية فض المنازعات بندٌ لم يُحسم بعد في هذه المسودة ويحتاج صياغة محامٍ مصري قبل الدعوات الواسعة أو أي مدفوعات.</p>
+
+<h2>تغيير هذه الشروط</h2>
+<p>عند أي تغيير جوهري سنحدّث رقم النسخة وتاريخ السريان هنا، ونخطر المستخدمين المسجلين بوسيلة معقولة قبل السريان عند الإمكان. إن لم تقبل التغيير، يمكنك طلب حذف حسابك قبل سريانه وفق سياسة الخصوصية. التغييرات التوضيحية الصغيرة قد تسري من نشرها مع تحديث النسخة.</p>
+<p>انظر أيضًا <a href="privacy.html">سياسة الخصوصية</a>.</p>
 <p><a href="index.html">العودة إلى رادار المنح</a></p>
 </main>
-<nav class="bottom-nav" aria-label="تنقل سريع">
-  <a href="index.html#top">الرئيسية</a><a href="index.html#scholarships">المنح</a><a href="pipeline.html">قائمتي</a><a href="calendar.html">التقويم</a><a href="index.html#compare">المقارنة</a><a href="index.html#account">حسابي</a>
-</nav>
+<nav class="bottom-nav" aria-label="تنقل سريع"><a data-nav="home" href="index.html">الرئيسية</a><a data-nav="scholarships" href="scholarships.html">المنح</a><a data-nav="pipeline" href="pipeline.html">قائمتي</a><a data-nav="calendar" href="calendar.html">التقويم</a><a data-nav="compare" href="compare.html">المقارنة</a><a data-nav="account" href="account.html">حسابي</a></nav>
+<script src="shell.js"></script>
 </body>
 </html>

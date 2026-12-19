@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="تصفح المنح الموثقة بالمصدر الرسمي وقارن بينها وتابع خطوات التقديم.">
+<meta name="theme-color" content="#102C27">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' https://fonts.googleapis.com 'unsafe-inline'; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self' https://ztyrzvubfzlkkuajcmwe.supabase.co wss://ztyrzvubfzlkkuajcmwe.supabase.co; object-src 'none'; base-uri 'self'; form-action 'self'">
+<title>المنح المتاحة — رادار المنح</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='28' fill='%23102C27'/%3E%3Ccircle cx='32' cy='32' r='20' fill='none' stroke='%23DCE8E1' stroke-width='3'/%3E%3Ccircle cx='32' cy='32' r='11' fill='none' stroke='%23C5A46D' stroke-width='3'/%3E%3Ccircle cx='42' cy='22' r='4' fill='%23C5A46D'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js" integrity="sha384-52qrr4g2otI6DO3GY9aVkrMvpcIQmZsUFXzMF3SqV/x7cWDxfdXmNBaNj1lio1MV" crossorigin="anonymous"></script>
+<script src="config.js"></script>
+</head>
+<body data-page="scholarships">
+<a class="skip" href="#main">تخطَّ إلى المحتوى</a>
+<header class="mini-header">
+  <a class="brand" href="index.html" aria-label="رادار المنح — الرئيسية"><span class="brand-mark" aria-hidden="true"><i></i></span><span>رادار المنح<small>Scholarship Radar</small></span></a>
+  <nav aria-label="التنقل الرئيسي">
+    <a data-nav="home" href="index.html">الرئيسية</a>
+    <a data-nav="scholarships" href="scholarships.html">المنح</a>
+    <a data-nav="pipeline" href="pipeline.html">قائمتي</a>
+    <a data-nav="overview" href="overview.html">رؤية عامة</a>
+    <a data-nav="calendar" href="calendar.html">التقويم</a>
+    <a data-nav="compare" href="compare.html">المقارنة</a>
+    <a data-nav="account" href="account.html">حسابي</a>
+    <a data-nav="terms" href="terms.html">الشروط</a>
+    <a data-nav="privacy" href="privacy.html">الخصوصية</a>
+  </nav>
+  <div id="authBox" class="auth-chip"></div>
+</header>
+<main id="main" class="wrap page-wrap" tabindex="-1">
+<section class="card catalog-search" aria-label="بحث وتصفية المنح">
+<form class="hero-search" id="heroSearch" role="search"><label class="sr-only" for="searchInput">ابحث عن منحة</label><input id="searchInput" type="search" placeholder="ابحث باسم المنحة أو الدولة أو التخصص…" autocomplete="off"><button class="btn btn-gold" type="submit">ابحث</button></form>
+<div class="chips" aria-label="فلاتر سريعة"><button type="button" class="chip is-active" data-filter="">الكل</button><button type="button" class="chip" data-filter="__master">ماجستير</button><button type="button" class="chip" data-filter="__phd">دكتوراه</button><button type="button" class="chip" data-filter="__closing">قريب الإغلاق</button><button type="button" class="chip" data-filter="__confirmed">موعد مؤكد</button></div>
+</section>
+  <section id="scholarships" class="section" aria-labelledby="scholarships-title">
+    <div class="section-head">
+      <div>
+        <p class="eyebrow">على الرادار الآن</p>
+        <h2 id="scholarships-title">المنح المتاحة</h2>
+      </div>
+      <p class="section-note">كل بطاقة تحمل مصدرها الرسمي وتاريخ آخر تحقق. الموعد «المتوقع» مبني على دورة سابقة ولم يُعلن رسميًا بعد.</p>
+    </div>
+    <div class="catalog-tools">
+      <label for="sortSelect">ترتيب المنح
+        <select id="sortSelect"><option value="deadline">الأقرب إغلاقًا</option><option value="compatibility">الأعلى توافقًا</option><option value="name">الاسم</option></select>
+      </label>
+      <p>اختر حتى 3 منح للمقارنة، واحفظ المنحة في قائمتك لمتابعة مرحلتها ومستنداتها.</p>
+    </div>
+    <p id="loadMsg" class="msg" role="status" aria-live="polite">جارٍ التحميل…</p>
+    <div id="cards" class="grid"></div>
+  </section>
+
+  <section id="compare" class="section" aria-labelledby="compare-title">
+    <div class="section-head"><div><p class="eyebrow">قرار أوضح</p><h2 id="compare-title">مقارنة المنح</h2></div>
+    <p class="section-note">قارن التوافق والتمويل والموعد والمستندات جنبًا إلى جنب. اختيارك للمقارنة محفوظ على هذا الجهاز.</p></div>
+    <div id="compareCards" class="compare-grid"></div>
+    <p id="compareFullLink" class="compare-full-link"></p>
+  </section>
+
+<p class="alerts-note">تنبيهات البريد قبل الموعد مخطط لها وليست مفعّلة بعد؛ حاليًا ترى العد التنازلي ومواعيدك داخل الموقع والتقويم. <a href="terms.html">تفاصيل النسخة التجريبية</a></p>
+</main>
+<footer><span class="brand-mark small" aria-hidden="true"><i></i></span><p>رادار المنح · نسخة تجريبية محدودة · تحقق دائمًا من المصدر الرسمي قبل التقديم.</p><nav aria-label="روابط ختامية"><a href="terms.html">الشروط</a><a href="privacy.html">الخصوصية</a></nav></footer>
+<nav class="bottom-nav" aria-label="تنقل سريع">
+  <a data-nav="home" href="index.html">الرئيسية</a><a data-nav="scholarships" href="scholarships.html">المنح</a><a data-nav="pipeline" href="pipeline.html">قائمتي</a><a data-nav="calendar" href="calendar.html">التقويم</a><a data-nav="compare" href="compare.html">المقارنة</a><a data-nav="account" href="account.html">حسابي</a>
+</nav>
+<script src="guides.js"></script>
+<script src="shell.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

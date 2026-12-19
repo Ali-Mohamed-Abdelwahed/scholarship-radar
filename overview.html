@@ -3,28 +3,36 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' https://fonts.googleapis.com 'unsafe-inline'; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self' https://ztyrzvubfzlkkuajcmwe.supabase.co wss://ztyrzvubfzlkkuajcmwe.supabase.co; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta name="theme-color" content="#102C27">
+<meta name="description" content="رؤية عامة لمراحل منحك المحفوظة وتقدم مستنداتها ومواعيدها.">
 <title>رؤية عامة — رادار المنح</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='28' fill='%23102C27'/%3E%3Ccircle cx='32' cy='32' r='20' fill='none' stroke='%23DCE8E1' stroke-width='3'/%3E%3Ccircle cx='32' cy='32' r='11' fill='none' stroke='%23C5A46D' stroke-width='3'/%3E%3Ccircle cx='42' cy='22' r='4' fill='%23C5A46D'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="styles.css">
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js" integrity="sha384-52qrr4g2otI6DO3GY9aVkrMvpcIQmZsUFXzMF3SqV/x7cWDxfdXmNBaNj1lio1MV" crossorigin="anonymous"></script>
 <script src="config.js"></script>
 <script src="guides.js"></script>
 </head>
-<body>
+<body data-page="overview">
 <header class="mini-header">
   <a class="brand" href="index.html" aria-label="رادار المنح — الرئيسية"><span class="brand-mark" aria-hidden="true"><i></i></span><span>رادار المنح<small>Scholarship Radar</small></span></a>
-  <nav aria-label="تنقل الصفحات">
-    <a href="index.html#scholarships">المنح</a>
-    <a href="pipeline.html">قائمتي</a>
-    <a href="overview.html">رؤية عامة</a>
-    <a href="calendar.html">التقويم</a>
-    <a href="index.html#compare">المقارنة</a>
-    <a href="index.html#account">حسابي</a>
+  <nav aria-label="التنقل الرئيسي">
+    <a data-nav="home" href="index.html">الرئيسية</a>
+    <a data-nav="scholarships" href="scholarships.html">المنح</a>
+    <a data-nav="pipeline" href="pipeline.html">قائمتي</a>
+    <a data-nav="overview" href="overview.html">رؤية عامة</a>
+    <a data-nav="calendar" href="calendar.html">التقويم</a>
+    <a data-nav="compare" href="compare.html">المقارنة</a>
+    <a data-nav="account" href="account.html">حسابي</a>
+    <a data-nav="terms" href="terms.html">الشروط</a>
+    <a data-nav="privacy" href="privacy.html">الخصوصية</a>
   </nav>
+  <div id="authBox" class="auth-chip"></div>
 </header>
 <main class="wrap detail-wrap">
   <nav class="detail-nav">
-    <a class="back-link" href="index.html">→ العودة إلى القائمة الرئيسية</a>
+    <a class="back-link" href="scholarships.html">→ العودة إلى المنح</a>
     <a class="back-link" href="pipeline.html">العودة إلى قائمتي</a>
   </nav>
   <h1>رؤية عامة</h1>
@@ -32,8 +40,9 @@
   <div id="pipelineOverview"><p class="msg">جارٍ التحميل…</p></div>
 </main>
 <nav class="bottom-nav" aria-label="تنقل سريع">
-  <a href="index.html#top">الرئيسية</a><a href="index.html#scholarships">المنح</a><a href="pipeline.html">قائمتي</a><a href="calendar.html">التقويم</a><a href="index.html#compare">المقارنة</a><a href="index.html#account">حسابي</a>
+  <a data-nav="home" href="index.html">الرئيسية</a><a data-nav="scholarships" href="scholarships.html">المنح</a><a data-nav="pipeline" href="pipeline.html">قائمتي</a><a data-nav="calendar" href="calendar.html">التقويم</a><a data-nav="compare" href="compare.html">المقارنة</a><a data-nav="account" href="account.html">حسابي</a>
 </nav>
+<script src="shell.js"></script>
 <script src="overview.js"></script>
 </body>
 </html>
