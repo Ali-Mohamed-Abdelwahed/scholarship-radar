@@ -811,3 +811,42 @@ body.modal-open{overflow:hidden}
   .topbar nav,.mini-header nav{gap:4px}
   .topbar nav a,.mini-header nav a{min-height:32px;padding:3px 6px;font-size:13px}
 }
+
+/* Approved mods 2026-12-19: phone nav, practical home, filters, trust */
+.brand small{font-size:12px;letter-spacing:.08em}
+.footer-info{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.footer-info a{min-height:44px;display:inline-flex;align-items:center;padding:6px 10px;border-radius:999px}
+.site-footer{margin:36px auto 96px;max-width:1180px;padding:20px 16px;display:flex;gap:14px;align-items:center;flex-wrap:wrap}
+.nearest{margin:22px 0;padding:20px}.nearest-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}.nearest-card{border:1px solid var(--line);border-radius:16px;padding:16px;background:#fff}.nearest-card h3{margin:8px 0;font-size:18px;line-height:1.55}.nearest-card p{margin:5px 0;color:var(--muted)}
+.filter-toolbar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:14px}.filter-count{background:var(--forest);color:#fff;border-radius:999px;padding:1px 8px;font-size:13px}.result-count{margin:0;color:var(--muted);font-weight:700}.active-filters{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.active-filter{border:1px solid var(--line);background:var(--sage);color:var(--forest);border-radius:999px;min-height:44px;padding:7px 12px;font:inherit;font-weight:700;cursor:pointer}
+.filter-sheet{border:0;border-radius:22px;padding:0;max-width:min(720px,calc(100vw - 24px));width:100%;color:var(--ink);box-shadow:var(--shadow)}.filter-sheet::backdrop{background:rgba(16,44,39,.55)}.filter-form{padding:20px}.filter-head{display:flex;justify-content:space-between;align-items:center;gap:12px}.icon-btn{width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:#fff;font-size:24px;cursor:pointer}.filter-actions{justify-content:space-between;margin-top:16px}
+.onboarding{margin:18px 0;padding:20px}.onboarding-head{display:flex;justify-content:space-between;gap:12px;align-items:start}.onboarding-steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;list-style:none;padding:0;margin:16px 0}.onboarding-steps li{border:1px solid var(--line);border-radius:16px;padding:15px;background:#fff;display:grid;gap:7px}.onboarding-steps span{color:var(--muted);line-height:1.7}.onboarding-steps a{font-weight:800;color:var(--emerald)}
+.before-pay{margin:18px 0;padding:20px}.check-list{line-height:2;padding-inline-start:22px}
+.today-step{margin:18px 0;padding:20px;border-color:var(--gold)}.today-step h2{margin:4px 0}.today-step .today-meta{color:var(--muted);line-height:1.8}
+.document-passport{margin:18px 0;padding:20px}.passport-row{display:grid;grid-template-columns:minmax(150px,1fr) repeat(3,minmax(130px,auto));gap:10px;align-items:end;border-top:1px solid var(--line);padding:13px 0}.passport-row label{font-size:13px}.passport-row input,.passport-row select{min-height:44px}.storage-label{display:inline-flex;border-radius:999px;background:var(--sage);color:var(--forest);padding:3px 9px;font-size:12.5px;font-weight:800}
+.trust-receipt{border:1px solid var(--line);border-radius:16px;padding:15px;background:#fbfaf6;margin:14px 0}.trust-receipt dl{display:grid;grid-template-columns:auto 1fr;gap:7px 14px;margin:10px 0}.trust-receipt dt{font-weight:800;color:var(--forest)}.trust-receipt dd{margin:0;color:var(--muted)}.missing-info{border:1px dashed var(--gold);background:#fffaf0;border-radius:16px;padding:15px;margin:14px 0}
+.compare-tools{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin:14px 0}.compare-attribute{display:none}.diff-badge{background:#fff3cd;color:#664d03;border-radius:999px;padding:2px 8px;font-size:12px;font-weight:800}
+.why-not-fit{margin-top:10px}.why-not-fit summary{cursor:pointer;font-weight:800;color:var(--forest);min-height:44px;display:flex;align-items:center}
+@media(max-width:900px){
+ .topbar,.mini-header{flex-wrap:nowrap;justify-content:space-between;min-height:64px;padding:8px 14px}
+ .topbar nav,.mini-header nav{display:none!important}
+ .brand{font-size:19px}.brand-mark{width:38px;height:38px}.auth-chip{margin-inline-start:auto;max-width:46vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ .bottom-nav{display:flex;min-height:64px;padding-bottom:env(safe-area-inset-bottom)}
+ .bottom-nav a{flex:1;min-height:56px;display:grid;place-items:center;font-size:12.5px;padding:5px 2px}
+ body{padding-bottom:76px}.site-footer{margin-bottom:24px}
+ .hero{padding:30px 18px 34px;gap:18px}.hero h1{font-size:34px;line-height:1.45}.lead{font-size:16.5px;line-height:1.75}.radar{min-height:190px}
+ .nearest-grid,.onboarding-steps{grid-template-columns:1fr}.nearest{padding:16px}
+ .filter-sheet{margin:auto 0 0;max-width:100vw;width:100vw;border-radius:22px 22px 0 0;max-height:88vh;overflow:auto}
+ .passport-row{grid-template-columns:1fr}.compare-scroll{display:none}.compare-attribute{display:block;border:1px solid var(--line);border-radius:16px;background:#fff;padding:15px;margin:12px 0}.compare-attribute h3{margin:0 0 10px;color:var(--forest)}.compare-value{border-top:1px solid var(--line);padding:10px 0}.compare-value strong{display:block}.compare-value span{color:var(--muted);line-height:1.75}
+}
+@media(min-width:901px){.bottom-nav{display:none!important}}
+@media(max-width:380px){.brand small{font-size:12px}.auth-chip{max-width:40vw;font-size:12.5px}.hero h1{font-size:31px}}
+
+.compare-tools .compare-toggle{min-height:44px;padding:8px 4px}
+@media(max-width:700px){.hero .radar{display:none}.hero{padding-bottom:28px}}
+
+/* QA fixes 2026-12-19 */
+.filter-form label{display:grid;gap:6px}.filter-form input,.filter-form select{width:100%;min-height:48px;box-sizing:border-box}
+.auth-chip-link{min-height:44px;display:inline-flex;align-items:center}.auth-chip-link.is-current{color:var(--forest);font-weight:900;text-decoration:underline;text-underline-offset:4px}
+@media(max-width:700px){.overview-stage,.stage-pill{max-width:100%}}
+@media(max-width:700px){.overview-row{grid-template-columns:minmax(0,1fr) auto}.overview-row strong{grid-column:1/-1}.overview-row .stage-chip{justify-self:start;width:max-content}.overview-row .meter{grid-column:1/-1}}

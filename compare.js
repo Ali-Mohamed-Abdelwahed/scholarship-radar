@@ -40,7 +40,7 @@ async function load(){
   if (uniqueIds.length) history.replaceState(null,"",`${location.pathname}?ids=${uniqueIds.join(",")}`);
   if (!sb || !uniqueIds.length) {
     const link=el("a","btn btn-gold","تصفح المنح واختر للمقارنة"); link.href="scholarships.html";
-    box.replaceChildren(el("p","msg","لم تختر منحًا للمقارنة بعد. فعّل «قارن» في بطاقتين أو ثلاث من صفحة المنح."),link);
+    box.replaceChildren(el("p","msg","خلّي قرارك أوضح. أضف منحتين أو ثلاثًا لمقارنة الشروط والتمويل والمواعيد."),link);
     return;
   }
   let sRes,cRes,reqRes,docRes;
@@ -96,7 +96,7 @@ async function load(){
   }
   const thead = el("thead"); thead.append(headRow); table.append(thead);
 
-  const tbody = el("tbody");
+  const tbody = el("tbody"); const compareRows=[];
   const row = (label, cells) => {
     const tr = el("tr");
     const labelCell = el("th", "compare-label", label); labelCell.scope = "row"; tr.append(labelCell);
@@ -107,6 +107,7 @@ async function load(){
       tr.append(td);
     }
     tbody.append(tr);
+    compareRows.push({label,cells,tr});
   };
   row("الجهة المانحة", list.map((s)=>s.provider));
   row("الدولة", list.map((s)=>s.country));
@@ -158,10 +159,19 @@ async function load(){
     } catch { return "غير متاح"; }
   }));
   table.append(tbody);
-  const scroller = el("div", "compare-scroll");
-  scroller.append(table);
-  const hint = el("p", "compare-hint", window.matchMedia("(max-width:700px)").matches ? "مرّر الجدول أفقيًا لرؤية كل المنح؛ عمود الخصائص ثابت أثناء التمرير." : "كل المنح المختارة ظاهرة جنبًا إلى جنب.");
-  box.replaceChildren(hint, scroller);
+  const scroller = el("div", "compare-scroll"); scroller.append(table);
+  const cellText=c=>c instanceof Node?`${c.textContent.trim()}|${c.querySelector?.("a")?.href||c.href||""}`:String(c||"غير معلن").trim();
+  const isDiff=cells=>new Set(cells.map(cellText)).size>1;
+  const tools=el("div","compare-tools");const label=el("label","compare-toggle");const toggle=document.createElement("input");toggle.type="checkbox";toggle.id="differencesOnly";label.append(toggle,document.createTextNode("إظهار الاختلافات فقط"));tools.append(label,el("span","storage-label","اختيار المقارنة محفوظ على هذا الجهاز وقد يُزامَن عند تفعيل المزامنة"));
+  const attributes=el("div","compare-attributes");
+  for(const {label:rowLabel,cells} of compareRows){
+    const section=el("section","compare-attribute");const h=el("h3","",rowLabel);if(isDiff(cells))h.append(" ",el("span","diff-badge","يوجد اختلاف"));section.append(h);
+    cells.forEach((cell,i)=>{const v=el("div","compare-value");v.append(el("strong","",list[i]?.name||"منحة"));const span=el("span");if(cell instanceof Node)span.append(cell.cloneNode(true));else span.textContent=cell||"غير معلن";v.append(span);section.append(v);});
+    section.dataset.different=isDiff(cells)?"true":"false";attributes.append(section);
+  }
+  toggle.addEventListener("change",()=>{for(const {cells,tr} of compareRows)tr.classList.toggle("hidden",toggle.checked&&!isDiff(cells));for(const section of attributes.children)section.classList.toggle("hidden",toggle.checked&&section.dataset.different!=="true");});
+  const hint = el("p", "compare-hint", "على الفون تظهر الخصائص في كتل واضحة، وعلى الشاشة الكبيرة جدول جنبًا إلى جنب.");
+  box.replaceChildren(tools,hint,scroller,attributes);
 }
 if (sb) sb.auth.onAuthStateChange(()=>{ window.setTimeout(load,0); });
 load();

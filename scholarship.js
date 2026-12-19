@@ -94,6 +94,10 @@ async function load(){
   const specificTags = Object.keys((window.SCHOLARSHIP_SPECIFIC||{})[s.slug] || {});
   const tags = [...new Set([...(docRes.data||[]).map(d=>d.requirement_tag), ...specificTags])];
   document.title = s.name + " — رادار المنح";
+  const setMeta=(selector,value)=>{const node=document.querySelector(selector);if(node)node.setAttribute("content",value);};
+  setMeta('meta[property="og:title"]',document.title);setMeta('meta[name="twitter:title"]',document.title);
+  const shareDesc=[s.provider,s.country,s.level].filter(Boolean).join(" · ")||"تفاصيل المنحة ومصدرها الرسمي";
+  setMeta('meta[name="description"]',shareDesc);setMeta('meta[property="og:description"]',shareDesc);setMeta('meta[name="twitter:description"]',shareDesc);
 
   const hero = el("section","detail-hero");
   hero.append(el("p","eyebrow",[s.country,s.level].filter(Boolean).join(" · ")));
@@ -106,6 +110,27 @@ async function load(){
   if(s.funding_coverage||s.funding_type) chips.append(el("span","chip",s.funding_coverage||s.funding_type));
   hero.append(chips);
 
+
+  const trust = el("section","trust-receipt");
+  trust.append(el("h2","","إيصال الثقة"));
+  const dl=el("dl");
+  const addTrust=(k,v)=>{dl.append(el("dt","",k),el("dd","",v||"غير متاح في البيانات المنشورة"));};
+  addTrust("حالة الدورة",cycle?(cycle.status==="confirmed"?"مؤكدة من المصدر الرسمي":"متوقعة — لم تُعلن رسميًا بعد"):"لا توجد دورة منشورة");
+  addTrust("آخر موعد",cycle?dateFmt(cycle.closes_at_effective||cycle.closes_on):"غير معلن");
+  addTrust("آخر تحقق",cycle?.last_verified?dateFmt(cycle.last_verified):"غير معلن");
+  let officialOk=false;try{officialOk=new URL(s.official_url).protocol==="https:";}catch{}
+  addTrust("المصدر الرسمي",officialOk?"متاح في أسفل الصفحة":"غير متاح كرابط آمن في البيانات المنشورة");
+  addTrust("ما الذي تغير؟","سجل التغييرات غير متاح بعد؛ لا نعرض تغييرًا غير موثق.");
+  trust.append(dl,el("p","fineprint","التوافق الأولي لا يعني أهلية رسمية؛ الجهة المانحة تحدد الأهلية والقبول."));
+  const missing=[];
+  if(!s.country)missing.push("الدولة"); if(!s.level)missing.push("الدرجة"); if(!s.fields)missing.push("المجالات");
+  if(!s.funding_coverage&&!s.funding_type)missing.push("التمويل"); if(!cycle)missing.push("الدورة والموعد");
+  if(cycle&&!cycle.last_verified)missing.push("تاريخ آخر تحقق"); if(!s.official_url)missing.push("رابط المصدر الرسمي");
+  if(!tags.length)missing.push("قائمة مستندات منظمة");
+  let missingCard=null;
+  if(missing.length){missingCard=el("section","missing-info");missingCard.append(el("h2","","معلومات غير متاحة بعد"),el("p","",`لم تُحدد في البيانات التي راجعناها: ${missing.join("، ")}. لن نخمنها؛ راجع المصدر الرسمي.`));}
+  const beforePay=el("section","card before-pay");beforePay.append(el("h2","","قبل ما تدفع"),el("p","muted","اسأل قبل الترجمة أو التوثيق أو اختبار اللغة: هل المستند مطلوب الآن؟ هل تُقبل نسخة إلكترونية؟ ما اللغة والصيغة والصلاحية؟ وهل الرسوم رسمية وتُدفع للجهة نفسها؟"));
+
   const progress = el("section","card");
   const doneCount = ()=>tags.filter(t=>docDone(t)).length;
   const head = el("div","row"); head.append(el("h2","","تقدمك في هذه المنحة"));
@@ -116,7 +141,7 @@ async function load(){
 
   const prep = el("section","card");
   prep.append(el("h2","","كل ما تحتاج تجهيزه"));
-  prep.append(el("p","muted","علّم على كل مستند تنتهي منه، وسيتحدث تقدمك تلقائيًا. المستند الذي تجهّزه مرة يُحسب جاهزًا في كل المنح التي تطلبه. اضغط «تفاصيل أكثر» لشرح أي طلب."));
+  prep.append(el("p","muted","علّم على كل مستند تنتهي منه، وسيتحدث تقدمك تلقائيًا. علامة الجاهزية محفوظة على هذا الجهاز وقد تُزامَن عند تفعيل المزامنة؛ راجع صلاحية كل مستند لهذه المنحة. اضغط «تفاصيل أكثر» لشرح أي طلب."));
   if(!tags.length) prep.append(el("p","","لم تُربط مستندات منظمة بهذه المنحة بعد؛ راجع المصدر الرسمي."));
   for(const tag of tags){
     const req = reqByTag.get(tag)||{name:tag,lead_days:0};
@@ -224,7 +249,7 @@ async function load(){
   // Private notes (this device only for now; no account column yet)
   const notes = el("section","card");
   notes.append(el("h2","","ملاحظاتك الخاصة"));
-  notes.append(el("p","muted","اكتب ما تريد تذكّره عن هذه المنحة: روابط، أسماء، أفكار لخطاب الدافع. ملاحظاتك تُحفظ على هذا الجهاز فقط حاليًا ومرتبطة بحسابك الحالي على هذا المتصفح، ولن تظهر على جهاز آخر."));
+  notes.append(el("p","muted","اكتب ما تريد تذكّره عن هذه المنحة: روابط، أسماء، أفكار لخطاب الدافع. ملاحظاتك تُحفظ على هذا الجهاز ومرتبطة بحسابك الحالي؛ قد تُزامَن مع حسابك عند تفعيل المزامنة المحمية."));
   let allNotes = readScoped("radar-notes");
   const noteArea = document.createElement("textarea");
   noteArea.className = "notes-area"; noteArea.rows = 5; noteArea.maxLength = 5000;
@@ -301,7 +326,7 @@ async function load(){
   }
 
   paint();
-  box.replaceChildren(hero,progress,...(timeline?[timeline]:[]),prep,...(exportCard?[exportCard]:[]),notes,foot);
+  box.replaceChildren(hero,trust,...(missingCard?[missingCard]:[]),progress,...(timeline?[timeline]:[]),prep,beforePay,...(exportCard?[exportCard]:[]),notes,foot);
 }
 if (sb) sb.auth.onAuthStateChange(()=>{ window.setTimeout(load,0); });
 load();

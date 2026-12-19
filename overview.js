@@ -207,7 +207,7 @@ async function loadOverview() {
     if (failed) throw failed.error;
     if (!pipeline.data?.length) {
       box.replaceChildren(messageState(
-        "قائمتك فارغة بعد",
+        "لسه ما أضفتش منحة لقائمتك",
         "اختر منحة من صفحة المنح واضغط «تابع هذه المنحة»، وستظهر هنا رؤيتك العامة لكل منحك.",
         "تصفح المنح",
         "scholarships.html"

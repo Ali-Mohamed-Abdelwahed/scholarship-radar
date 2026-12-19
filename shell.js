@@ -27,7 +27,7 @@
     link.className = "auth-chip-link";
     link.href = "account.html";
     link.textContent = user?.email || "تسجيل الدخول";
-    link.title = user?.email || "تسجيل الدخول";
+    link.title = user?.email || "تسجيل الدخول"; if(page==="account"){link.setAttribute("aria-current","page");link.classList.add("is-current");}
     authBox.append(link);
   };
   paint(null); // never leave account state blank if CDN/session is slow
@@ -38,8 +38,8 @@
   if (!configured) return;
   const sb = window.supabase.createClient(cfg.supabaseUrl, cfg.supabaseAnonKey);
   sb.auth.getSession().then(({ data, error }) => {
-    if (error) { authBox.textContent = "تعذر التحقق من الحساب"; return; }
+    if (error) { paint(null); authBox.querySelector("a").textContent="حسابي"; return; }
     paint(data?.session?.user || null);
-  }).catch(() => { authBox.textContent = "تعذر التحقق من الحساب"; });
+  }).catch(() => { paint(null); authBox.querySelector("a").textContent="حسابي"; });
   sb.auth.onAuthStateChange((_event, session) => paint(session?.user || null));
 })();

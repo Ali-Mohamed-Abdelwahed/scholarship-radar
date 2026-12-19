@@ -1,0 +1,8 @@
+User-agent: *
+Allow: /scholarship-radar/
+Disallow: /scholarship-radar/account.html
+Disallow: /scholarship-radar/pipeline.html
+Disallow: /scholarship-radar/calendar.html
+Disallow: /scholarship-radar/overview.html
+Disallow: /scholarship-radar/compare.html
+Sitemap: https://ali-mohamed-abdelwahed.github.io/scholarship-radar/sitemap.xml
