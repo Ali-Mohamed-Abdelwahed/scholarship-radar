@@ -37,9 +37,41 @@
     typeof window.supabase.createClient === "function");
   if (!configured) return;
   const sb = window.supabase.createClient(cfg.supabaseUrl, cfg.supabaseAnonKey);
+  let ownerCheckSeq = 0;
+  const paintOwnerLink = async (user) => {
+    const seq = ++ownerCheckSeq;
+    document.querySelectorAll("[data-owner-link]").forEach((node) => node.remove());
+    if (!user) return;
+    try {
+      // SQL 07: reveals only the signed-in user's own owner role/AAL.
+      // Missing RPC (before 07) or non-owner => no link anywhere.
+      const { data, error } = await sb.rpc("owner_access_status");
+      if (seq !== ownerCheckSeq || error || !data?.is_owner_role) return;
+      const makeLink = () => {
+        const link = document.createElement("a");
+        link.href = "owner.html";
+        link.textContent = "المالك";
+        link.dataset.nav = "owner";
+        link.dataset.ownerLink = "true";
+        if (page === "owner") {
+          link.classList.add("is-current");
+          link.setAttribute("aria-current", "page");
+        }
+        return link;
+      };
+      document.querySelectorAll("header nav").forEach((nav) => nav.append(makeLink()));
+      document.querySelectorAll(".footer-info").forEach((nav) => nav.append(makeLink()));
+    } catch {
+      // Owner link stays hidden; owner.html itself still fails closed.
+    }
+  };
+  const paintSession = (user) => {
+    paint(user);
+    paintOwnerLink(user);
+  };
   sb.auth.getSession().then(({ data, error }) => {
-    if (error) { paint(null); authBox.querySelector("a").textContent="حسابي"; return; }
-    paint(data?.session?.user || null);
-  }).catch(() => { paint(null); authBox.querySelector("a").textContent="حسابي"; });
-  sb.auth.onAuthStateChange((_event, session) => paint(session?.user || null));
+    if (error) { paint(null); authBox.querySelector("a").textContent="حسابي"; paintOwnerLink(null); return; }
+    paintSession(data?.session?.user || null);
+  }).catch(() => { paint(null); authBox.querySelector("a").textContent="حسابي"; paintOwnerLink(null); });
+  sb.auth.onAuthStateChange((_event, session) => paintSession(session?.user || null));
 })();

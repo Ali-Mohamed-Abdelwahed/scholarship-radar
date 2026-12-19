@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="description" content="لوحة مالك رادار المنح: البلاغات ومراجعات البيانات وسجل التغييرات.">
+<meta name="theme-color" content="#102C27">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' https://fonts.googleapis.com 'unsafe-inline'; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self' https://ztyrzvubfzlkkuajcmwe.supabase.co wss://ztyrzvubfzlkkuajcmwe.supabase.co; object-src 'none'; base-uri 'self'; form-action 'self'">
+<title>لوحة المالك — رادار المنح</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='28' fill='%23102C27'/%3E%3Ccircle cx='32' cy='32' r='20' fill='none' stroke='%23DCE8E1' stroke-width='3'/%3E%3Ccircle cx='32' cy='32' r='11' fill='none' stroke='%23C5A46D' stroke-width='3'/%3E%3Ccircle cx='42' cy='22' r='4' fill='%23C5A46D'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js" integrity="sha384-52qrr4g2otI6DO3GY9aVkrMvpcIQmZsUFXzMF3SqV/x7cWDxfdXmNBaNj1lio1MV" crossorigin="anonymous"></script>
+<script src="config.js"></script>
+</head>
+<body data-page="owner">
+<a class="skip" href="#main">تخطَّ إلى المحتوى</a>
+<header class="mini-header">
+  <a class="brand" href="index.html" aria-label="رادار المنح — الرئيسية"><span class="brand-mark" aria-hidden="true"><i></i></span><span>رادار المنح<small>Scholarship Radar</small></span></a>
+  <nav aria-label="التنقل الرئيسي">
+    <a data-nav="home" href="index.html">الرئيسية</a>
+    <a data-nav="scholarships" href="scholarships.html">المنح</a>
+    <a data-nav="pipeline" href="pipeline.html">قائمتي</a>
+    <a data-nav="overview" href="overview.html">رؤية عامة</a>
+    <a data-nav="calendar" href="calendar.html">التقويم</a>
+    <a data-nav="compare" href="compare.html">المقارنة</a>
+    <a data-nav="account" href="account.html">حسابي</a>
+    <a data-nav="terms" href="terms.html">الشروط</a>
+    <a data-nav="privacy" href="privacy.html">الخصوصية</a>
+  </nav>
+  <div id="authBox" class="auth-chip"></div>
+</header>
+
+<main id="main" class="wrap page-wrap owner-wrap" tabindex="-1">
+  <p class="eyebrow">Owner · إدارة الرادار</p>
+  <h1 class="page-title">لوحة المالك</h1>
+  <p class="section-note">أرقام مجمعة، بلاغات للفرز، مراجعات بيانات بمصدر رسمي، وسجل تغييرات. لا أكواد دعوة ولا كلمات سر ولا ملاحظات خاصة هنا.</p>
+
+  <section id="ownerGate" class="card owner-gate" aria-live="polite">
+    <h2 id="ownerGateTitle">جارٍ التحقق من صلاحية المالك…</h2>
+    <p id="ownerGateText" class="section-note">لن تظهر بيانات الإدارة قبل إثبات دور المالك وتفعيل التحقق بخطوتين.</p>
+    <div id="ownerGateActions" class="row"></div>
+
+    <form id="mfaEnrollForm" class="owner-form hidden">
+      <h3>تفعيل التحقق بخطوتين</h3>
+      <p class="section-note">امسح رمز QR بتطبيق مصادقة، أو أدخل المفتاح يدويًا، ثم اكتب الرمز المكوّن من 6 أرقام. لا تشارك المفتاح مع أي شخص.</p>
+      <img id="mfaQr" class="owner-qr hidden" alt="رمز QR لتفعيل التحقق بخطوتين">
+      <label>المفتاح اليدوي
+        <input id="mfaSecret" type="text" readonly autocomplete="off" dir="ltr">
+      </label>
+      <label>رمز التحقق
+        <input id="mfaEnrollCode" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required dir="ltr">
+      </label>
+      <button class="btn btn-gold" type="submit">تفعيل وتأكيد</button>
+    </form>
+
+    <form id="mfaChallengeForm" class="owner-form hidden">
+      <h3>تأكيد التحقق بخطوتين</h3>
+      <p class="section-note">اكتب الرمز الحالي من تطبيق المصادقة لفتح بيانات المالك في هذه الجلسة.</p>
+      <label>رمز التحقق
+        <input id="mfaChallengeCode" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required dir="ltr">
+      </label>
+      <button class="btn btn-gold" type="submit">فتح لوحة المالك</button>
+    </form>
+    <p id="ownerGateMsg" class="msg" role="status"></p>
+  </section>
+
+  <div id="ownerDashboard" class="hidden">
+    <section class="owner-toolbar card" aria-label="أدوات لوحة المالك">
+      <div>
+        <h2>نظرة سريعة</h2>
+        <p id="ownerGeneratedAt" class="section-note"></p>
+      </div>
+      <button id="ownerRefresh" type="button" class="btn btn-gold">تحديث البيانات</button>
+    </section>
+    <p id="ownerMsg" class="msg" role="status"></p>
+    <section id="ownerSummary" class="owner-summary" aria-label="ملخص الإدارة"></section>
+
+    <section class="card owner-section" aria-labelledby="reports-title">
+      <div class="section-head">
+        <div><p class="eyebrow">فرز البلاغات</p><h2 id="reports-title">بلاغات المستخدمين</h2></div>
+        <label class="owner-filter">الحالة
+          <select id="reportStatusFilter">
+            <option value="">كل الحالات</option>
+            <option value="new" selected>جديد</option>
+            <option value="checking">قيد الفحص</option>
+            <option value="fixed">تم الإصلاح</option>
+            <option value="not_an_error">ليس خطأ</option>
+            <option value="reviewed">تمت مراجعته قديمًا</option>
+          </select>
+        </label>
+      </div>
+      <p class="section-note">هوية المُبلّغ غير معروضة. إغلاق بلاغ كـ«تم الإصلاح» يتطلب رابط مصدر رسمي HTTPS.</p>
+      <div id="ownerReports" class="owner-list"></div>
+    </section>
+
+    <section class="card owner-section" aria-labelledby="reviews-title">
+      <div class="section-head">
+        <div><p class="eyebrow">جودة البيانات</p><h2 id="reviews-title">قائمة مراجعة المنح</h2></div>
+        <label class="owner-filter">العرض
+          <select id="reviewFilter">
+            <option value="due" selected>المستحق الآن</option>
+            <option value="urgent">العاجل</option>
+            <option value="expected">الدورات المتوقعة</option>
+            <option value="all">الكل</option>
+          </select>
+        </label>
+      </div>
+      <p class="section-note">افتح المصدر الرسمي، حدّث البيانات من مسار التحديث المعتمد، سجّل التغيير، ثم أكمل المراجعة وحدّد موعدها التالي. «غير مؤكد» يبقى غير مؤكد.</p>
+      <div id="ownerReviews" class="owner-list"></div>
+    </section>
+
+    <section class="card owner-section" aria-labelledby="change-title">
+      <p class="eyebrow">ما الذي تغير؟</p>
+      <h2 id="change-title">تسجيل تغيير موثق</h2>
+      <p class="section-note">هذا النموذج يسجل التغيير فقط؛ لا يعدّل حقيقة المنحة تلقائيًا. النشر العام يتطلب أن يكون الرابط هو المصدر الرسمي الموثق المرتبط بالمنحة.</p>
+      <form id="changeForm" class="owner-form owner-change-form">
+        <label>رقم المنحة
+          <input name="scholarship_id" type="number" min="1" step="1" required>
+        </label>
+        <label>الحقل
+          <input name="field" type="text" maxlength="120" required placeholder="مثال: آخر موعد">
+        </label>
+        <label>القيمة القديمة
+          <input name="old_value" type="text" maxlength="2000" placeholder="غير مؤكد / غير معلن إن لم توجد">
+        </label>
+        <label>القيمة الجديدة
+          <input name="new_value" type="text" maxlength="2000" required>
+        </label>
+        <label>رابط المصدر الرسمي
+          <input name="source_url" type="url" required dir="ltr" placeholder="https://">
+        </label>
+        <label>ملاحظة عامة
+          <input name="public_note" type="text" maxlength="1000">
+        </label>
+        <label class="owner-check">
+          <input name="is_public" type="checkbox">
+          <span>نشر في «ما الذي تغير؟» بعد التحقق من المصدر الرسمي</span>
+        </label>
+        <button class="btn btn-gold" type="submit">تسجيل التغيير</button>
+      </form>
+      <div id="ownerChanges" class="owner-list"></div>
+    </section>
+
+    <section class="card owner-section" aria-labelledby="ops-title">
+      <p class="eyebrow">التشغيل</p>
+      <h2 id="ops-title">النسخ الاحتياطي والإيميل</h2>
+      <div id="ownerOps" class="owner-list"></div>
+      <form id="opsForm" class="owner-form owner-change-form">
+        <label>العنصر
+          <select name="key">
+            <option value="last_backup">آخر نسخة احتياطية</option>
+            <option value="email_delivery">تسليم الإيميل</option>
+          </select>
+        </label>
+        <label>الحالة
+          <input name="status" type="text" maxlength="120" required placeholder="مثال: ناجحة ومجربة الاستعادة">
+        </label>
+        <label>ملاحظة
+          <input name="note" type="text" maxlength="1000">
+        </label>
+        <button class="btn btn-gold" type="submit">حفظ حالة التشغيل</button>
+      </form>
+    </section>
+
+    <section class="card owner-section" aria-labelledby="actions-title">
+      <p class="eyebrow">سجل التدقيق</p>
+      <h2 id="actions-title">آخر إجراءات المالك</h2>
+      <div id="ownerActions" class="owner-list"></div>
+    </section>
+  </div>
+</main>
+
+<footer class="site-footer">
+  <span class="brand-mark small" aria-hidden="true"><i></i></span>
+  <p>رادار المنح · نسخة تجريبية محدودة · تحقق دائمًا من المصدر الرسمي قبل التقديم.</p>
+  <nav class="footer-info" aria-label="روابط معلومات"><a href="index.html#how">كيف يعمل؟</a><a href="overview.html">رؤية عامة</a><a href="terms.html">الشروط</a><a href="privacy.html">الخصوصية</a><a href="contact.html">التواصل والحذف</a></nav>
+</footer>
+<nav class="bottom-nav" aria-label="تنقل سريع">
+  <a data-nav="home" href="index.html">الرئيسية</a><a data-nav="scholarships" href="scholarships.html">المنح</a><a data-nav="pipeline" href="pipeline.html">قائمتي</a><a data-nav="calendar" href="calendar.html">التقويم</a><a data-nav="compare" href="compare.html">المقارنة</a>
+</nav>
+<script src="shell.js"></script>
+<script src="owner.js"></script>
+</body>
+</html>
