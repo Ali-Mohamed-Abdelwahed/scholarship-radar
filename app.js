@@ -50,6 +50,7 @@ const addingCycleIds = new Set();
 const PAGE = document.body?.dataset.page || "";
 let recoveryMode = false;
 let lastProfileRenderKey = "";
+let profileAgeNationalityStorage = "device"; // server | device fallback until SQL 06 is live
 
 /* ---------- DOM helpers (no innerHTML for data) ---------- */
 function el(tag, className, text) {
@@ -799,12 +800,49 @@ async function loadProfile() {
   const requestedUserId = user?.id || null;
   const local = plainObject(readScoped("radar-profile-local", {}, plainObject));
   profile = user ? { age: local.age, nationality: local.nationality } : { ...local };
+  profileAgeNationalityStorage = "device";
   if (sb && user) {
-    const { data, error } = await sb.from("profiles")
-      .select("grade_pct,english_level,graduation_year,specialization,target_level")
+    let { data, error } = await sb.from("profiles")
+      .select("grade_pct,english_level,graduation_year,specialization,target_level,age_years,age_recorded_on,nationality,last_active_at")
       .eq("user_id", requestedUserId).maybeSingle();
     if ((user?.id || null) !== requestedUserId) return;
-    if (!error && data) profile = { ...profile, ...data };
+    if (error) {
+      // SQL 06 not live yet: keep the honest device-only fallback for
+      // age/nationality while still loading the pre-06 profile columns.
+      const fallback = await sb.from("profiles")
+        .select("grade_pct,english_level,graduation_year,specialization,target_level")
+        .eq("user_id", requestedUserId).maybeSingle();
+      if ((user?.id || null) !== requestedUserId) return;
+      data = fallback.data; error = fallback.error;
+    } else {
+      profileAgeNationalityStorage = "server";
+      if (data) {
+        const serverAge = data.age_years ?? null;
+        const serverNationality = data.nationality || "";
+        profile = { ...profile, ...data, age: serverAge ?? local.age ?? null,
+                    nationality: serverNationality || local.nationality || "" };
+        // One-time account-scoped migration: upload local values only where
+        // the server is empty; never overwrite a server value from a device.
+        const patch = {};
+        if (serverAge == null && Number.isInteger(local.age) && local.age >= 18 && local.age <= 100) {
+          patch.age_years = local.age;
+          patch.age_recorded_on = new Date().toISOString().slice(0, 10);
+        }
+        if (!serverNationality && typeof local.nationality === "string" && local.nationality.trim()) {
+          patch.nationality = local.nationality.trim().slice(0, 80);
+        }
+        if (Object.keys(patch).length) {
+          const migrated = await sb.from("profiles").update(patch)
+            .eq("user_id", requestedUserId).select("user_id");
+          if ((user?.id || null) !== requestedUserId) return;
+          if (migrated.error || migrated.data?.length !== 1) {
+            profileAgeNationalityStorage = "device";
+            console.debug("age/nationality migration unavailable", migrated.error?.message);
+          }
+        }
+      }
+    }
+    if (!error && data && profileAgeNationalityStorage !== "server") profile = { ...profile, ...data };
     else if (error) console.error(error);
   }
   fillProfileForm();
@@ -826,13 +864,18 @@ async function handleProfileSubmit(event) {
     age: numberOrNull("profileAge"),
     nationality: $("profileNationality").value.trim(),
   };
-  writeLocal(scopedKey("radar-profile-local"), { age: profile.age, nationality: profile.nationality });
   const msg = $("profileMsg");
+  if (profile.age !== null && (!Number.isInteger(profile.age) || profile.age < 18 || profile.age > 100)) {
+    msg.textContent = "حسابات Alpha للبالغين: أدخل عمرًا صحيحًا من 18 إلى 100، أو اتركه فارغًا.";
+    return;
+  }
+  profile.nationality = profile.nationality.slice(0, 80);
+  writeLocal(scopedKey("radar-profile-local"), { age: profile.age, nationality: profile.nationality });
   if (!user || !sb) {
     writeLocal(scopedKey("radar-profile-local"), profile);
     msg.textContent = "حُفظ ملفك على هذا الجهاز. سجّل الدخول لحفظ الحقول المدعومة في حسابك.";
   } else {
-    const { data: savedProfile, error } = await sb.from("profiles").upsert({
+    const baseProfile = {
       user_id: user.id,
       target_level: profile.target_level,
       specialization: profile.specialization,
@@ -840,9 +883,26 @@ async function handleProfileSubmit(event) {
       english_level: profile.english_level,
       graduation_year: profile.graduation_year,
       updated_at: new Date().toISOString(),
+    };
+    let { data: savedProfile, error } = await sb.from("profiles").upsert({
+      ...baseProfile,
+      age_years: profile.age,
+      age_recorded_on: profile.age === null ? null : new Date().toISOString().slice(0, 10),
+      nationality: profile.nationality || null,
     }, { onConflict: "user_id" }).select("user_id");
-    msg.textContent = error || savedProfile?.length !== 1 ? "حُفظ العمر والجنسية على الجهاز، لكن تعذر حفظ ملف الحساب الآن." : "حُفظ ملفك في حسابك، والعمر والجنسية على هذا الجهاز فقط.";
-    if (error) console.error(error);
+    if (!error && savedProfile?.length === 1) {
+      profileAgeNationalityStorage = "server";
+      msg.textContent = "حُفظ ملفك في حسابك، بما فيه العمر والجنسية.";
+    } else {
+      // SQL 06 not live / column grant missing: save the old profile fields
+      // and label age/nationality as device-only instead of claiming sync.
+      const fallback = await sb.from("profiles").upsert(baseProfile, { onConflict: "user_id" }).select("user_id");
+      profileAgeNationalityStorage = "device";
+      msg.textContent = fallback.error || fallback.data?.length !== 1
+        ? "حُفظ العمر والجنسية على الجهاز، لكن تعذر حفظ ملف الحساب الآن."
+        : "حُفظ ملف الحساب. العمر والجنسية على هذا الجهاز فقط حتى يُفعَّل حفظهما على الخادم.";
+      console.debug("age/nationality server sync unavailable", error?.message || "no row returned");
+    }
   }
   lastProfileRenderKey = JSON.stringify(profile);
   if (PAGE === "scholarships") renderCards();
@@ -1072,6 +1132,17 @@ async function handleLogout() {
 }
 
 
+async function touchMyActivity() {
+  if (!sb || !user) return;
+  const uid = user.id;
+  const today = new Date().toISOString().slice(0, 10);
+  if (readScoped("radar-activity-touch", "", (v) => typeof v === "string" ? v : "") === today) return;
+  const { error } = await sb.rpc("touch_my_activity");
+  if (!user || user.id !== uid) return;
+  if (error) { console.debug("activity touch unavailable until SQL 06", error.message); return; }
+  writeLocal(scopedKey("radar-activity-touch"), today);
+}
+
 /* ---------- Account tools ---------- */
 function accountToolsMessage(text) { const m = $("accountToolsMsg"); if (m) m.textContent = text || ""; }
 async function handleChangePassword(event) {
@@ -1094,19 +1165,42 @@ async function handleExportData() {
   if (!sb || !user) return;
   accountToolsMessage("جارٍ تجهيز نسخة بياناتك…");
   try {
-    const [profileRes, pipelineRes, reportsRes] = await Promise.all([
+    const [profileRes, pipelineRes, reportsRes, checklistRes, notesRes, compareRes] = await Promise.all([
       sb.from("profiles").select("*").eq("user_id", user.id),
       sb.from("pipeline").select("*").eq("user_id", user.id),
       sb.from("reports").select("*").eq("user_id", user.id),
+      sb.from("checklist").select("*").eq("user_id", user.id),
+      sb.from("scholarship_notes").select("*").eq("user_id", user.id),
+      sb.from("compare_selection").select("*").eq("user_id", user.id),
     ]);
     const failed = [profileRes, pipelineRes, reportsRes].find((r) => r.error);
     if (failed) throw failed.error;
+    const serverProfile = Array.isArray(profileRes.data) ? (profileRes.data[0] || {}) : {};
+    const localProfile = plainObject(readScoped("radar-profile-local", {}, plainObject));
+    const ageNationality = {
+      age_years: serverProfile.age_years ?? localProfile.age ?? null,
+      age_recorded_on: serverProfile.age_recorded_on ?? null,
+      nationality: serverProfile.nationality ?? localProfile.nationality ?? "",
+      storage: ("age_years" in serverProfile || "nationality" in serverProfile)
+        ? "server_profile" : "device_only_until_sql_06",
+    };
     const payload = {
       exported_at: new Date().toISOString(),
       account: { id: user.id, email: user.email },
       profile: profileRes.data || [],
+      age_nationality: ageNationality,
       pipeline: pipelineRes.data || [],
       reports: reportsRes.data || [],
+      protected_state: {
+        checklist: checklistRes.error ? [] : (checklistRes.data || []),
+        scholarship_notes: notesRes.error ? [] : (notesRes.data || []),
+        compare_selection: compareRes.error ? [] : (compareRes.data || []),
+        unavailable: [
+          ...(checklistRes.error ? ["checklist"] : []),
+          ...(notesRes.error ? ["scholarship_notes"] : []),
+          ...(compareRes.error ? ["compare_selection"] : []),
+        ],
+      },
       device_only: {
         profile_local: readScoped("radar-profile-local", {}, plainObject),
         compare_ids: [...compareIds],
@@ -1143,8 +1237,13 @@ async function handleDeleteAccount() {
     accountToolsMessage("حذف الحساب الذاتي غير مفعّل في قاعدة البيانات بعد. لم يُحذف حسابك؛ تواصل مع إدارة النسخة التجريبية لطلب الحذف.");
     return;
   }
+  try {
+    for (const base of ["radar-profile-local", "radar-compare", "radar-document-checks", "radar-notes", "radar-document-passport", "radar-onboarding-dismissed", "radar-activity-touch"]) {
+      localStorage.removeItem(scopedKey(base));
+    }
+  } catch { /* account is deleted server-side; browser cleanup is best-effort */ }
   await sb.auth.signOut({ scope: "global" }).catch(() => {});
-  accountToolsMessage("تم حذف حسابك.");
+  accountToolsMessage("تم حذف حسابك وبيانات هذا الجهاز المرتبطة به.");
 }
 
 /* ---------- Wiring ---------- */
@@ -1233,7 +1332,7 @@ function wireEvents() {
   $("profileForm")?.addEventListener("submit", handleProfileSubmit);
   $("clearProfile")?.addEventListener("click", () => {
     try {
-      for (const base of ["radar-profile-local", "radar-compare", "radar-document-checks", "radar-notes", "radar-document-passport", "radar-onboarding-dismissed"]) {
+      for (const base of ["radar-profile-local", "radar-compare", "radar-document-checks", "radar-notes", "radar-document-passport", "radar-onboarding-dismissed", "radar-activity-touch"]) {
         localStorage.removeItem(scopedKey(base));
         localStorage.removeItem(base); // legacy unscoped, shared-device safety
       }
@@ -1405,7 +1504,7 @@ function init() {
     // actually changed on the scholarships page.
     window.setTimeout(() => {
       if (PAGE === "account" || PAGE === "scholarships") loadProfile();
-      if (user && ["scholarships", "pipeline", "calendar", "account"].includes(PAGE)) syncProtectedUserState();
+      if (user && ["scholarships", "pipeline", "calendar", "account"].includes(PAGE)) { syncProtectedUserState(); touchMyActivity(); }
       if (["scholarships", "pipeline", "calendar"].includes(PAGE)) {
         if (user) loadPipeline();
         else clearPipeline("سجّل الدخول لعرض المنح التي تتابعها.");
