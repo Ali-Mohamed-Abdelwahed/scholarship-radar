@@ -1,20 +1,12 @@
 "use strict";
 
 /* Scholarship Radar frontend.
-   Security notes (Claude P0 pass):
+   Security notes:
    - All DB/user data is rendered via textContent / DOM nodes, never innerHTML.
    - External URLs are allow-listed to http/https and opened with rel="noopener noreferrer".
    - Auth UI state is driven solely by sb.auth.onAuthStateChange. */
 
-const cfg = window.RADAR_CONFIG || {};
-const configured = Boolean(
-  cfg.supabaseUrl &&
-  cfg.supabaseAnonKey &&
-  !String(cfg.supabaseAnonKey).startsWith("REPLACE_") &&
-  window.supabase &&
-  typeof window.supabase.createClient === "function"
-);
-const sb = configured ? window.supabase.createClient(cfg.supabaseUrl, cfg.supabaseAnonKey) : null;
+const sb = typeof window.getRadarSupabaseClient === "function" ? window.getRadarSupabaseClient() : null;
 
 /* public_scholarships optional-column fallback:start
    The live view may not expose search_aliases/public_notes yet. Try the full
@@ -142,7 +134,8 @@ function safeReturnPath(value) {
   } catch { return "scholarships.html"; }
 }
 function goAccount(reason, returnPath) {
-  const params = new URLSearchParams({ return: safeReturnPath(returnPath || "scholarships.html") });
+  const current = (window.location.pathname.split("/").pop() || "scholarships.html") + window.location.search;
+  const params = new URLSearchParams({ return: safeReturnPath(returnPath || current) });
   if (reason) params.set("reason", reason);
   window.location.href = `account.html?${params.toString()}`;
 }
@@ -198,7 +191,9 @@ function docDone(tag) { return Boolean(documentChecks[tag]); }
 function setDocDone(tag, done) {
   documentChecks[tag] = done;
   writeLocal(scopedKey("radar-document-checks"), documentChecks);
-  if (sb && user) sb.rpc("set_document_mark", { p_requirement_tag: tag, p_done: done }).then(({ error }) => { if (error) console.debug("document mark server sync unavailable", error.message); });
+  if (sb && user) sb.rpc("set_document_mark", { p_requirement_tag: tag, p_done: done })
+    .then(({ error }) => { if (error) console.debug("document mark server sync unavailable", error.message); })
+    .catch((error) => console.debug("document mark server sync unavailable", error));
   for (const box of document.querySelectorAll("[data-document-check]")) {
     if (box.dataset.documentCheck === tag) box.checked = done;
   }
@@ -220,9 +215,22 @@ function countdownText(cycle) {
   const days = Math.floor(ms / 864e5);
   const hours = Math.floor((ms % 864e5) / 36e5);
   if (days > 0) return `متبقٍ ${days} يوم و${hours} ساعة`;
-  return `متبقٍ ${hours} ساعة فقط`;
+  if (hours > 0) return `متبقٍ ${hours} ساعة فقط`;
+  return `متبقٍ أقل من ساعة (${Math.max(1, Math.ceil(ms / 6e4))} دقيقة)`;
 }
 
+function matchesLevel(levelValue, target) {
+  if (radarCore.matchesLevel) return radarCore.matchesLevel(levelValue, target);
+  const level = ` ${normalized(levelValue)} `;
+  if (target === "master") return /\b(master|masters|msc|ms|ma|m sc|m a)\b/.test(level) || level.includes(" ماجستير ");
+  if (target === "phd") return /\b(phd|doctorate|doctoral|doctor)\b/.test(level) || level.includes(" دكتوراه ");
+  if (target === "bachelor") return /\b(bachelor|bachelors|undergraduate|bsc|ba|b sc|b a)\b/.test(level) || level.includes(" بكالوريوس ");
+  return false;
+}
+function positiveFieldsText(s) {
+  const raw = `${s.fields || ""} ${s.name || ""} ${radarCore.stripNegatedClauses ? radarCore.stripNegatedClauses(s.search_aliases || "") : (s.search_aliases || "")}`;
+  return radarCore.stripNegatedClauses ? `${radarCore.stripNegatedClauses(s.fields || "")} ${s.name || ""} ${radarCore.stripNegatedClauses(s.search_aliases || "")}` : raw;
+}
 function fundingLabel(value){return radarCore.fundingArabic?radarCore.fundingArabic({funding_type:value}).typeLabel:({full:"تمويل كامل",tuition_plus:"الرسوم وأكثر",partial:"تمويل جزئي"}[value]||"نوع التمويل غير معلن في البيانات المنظمة");}
 function countryLabel(value){return radarCore.countryArabic?radarCore.countryArabic(value):(value||"الدولة غير معلنة في البيانات المنظمة");}
 function levelLabel(value){return radarCore.levelArabic?radarCore.levelArabic(value):(value||"المستوى غير معلن في البيانات المنظمة");}
@@ -260,12 +268,10 @@ function populateFilterOptions(){
   select.replaceChildren(new Option("كل الدول",""),...countries.map(c=>new Option(countryLabel(c),c)));select.value=countries.includes(current)?current:"";advancedFilters.country=select.value;
 }
 function matchesAdvanced(s,cycle){
-  const f=advancedFilters;const level=normalized(s.level);const hay=normalized([s.name,s.provider,s.country,s.level,s.fields,s.funding_type,s.funding_coverage].filter(Boolean).join(" "));
+  const f=advancedFilters;const hay=normalized([s.name,s.provider,s.country,s.level,radarCore.stripNegatedClauses?radarCore.stripNegatedClauses(s.fields||""):s.fields,s.funding_type,s.funding_coverage].filter(Boolean).join(" "));
   if(f.country&&s.country!==f.country)return false;
-  if(f.degree==="master"&&!/master|ماجستير/.test(level))return false;
-  if(f.degree==="phd"&&!/phd|doctor|دكتوراه/.test(level))return false;
-  if(f.degree==="bachelor"&&!/bachelor|undergraduate|بكالوريوس/.test(level))return false;
-  if(f.field&&!(radarCore.matchesSearchText?radarCore.matchesSearchText(`${s.fields||""} ${s.name||""} ${s.search_aliases||""}`,f.field):normalized(`${s.fields||""} ${s.name||""}`).includes(normalized(f.field))))return false;
+  if(f.degree&&!matchesLevel(s.level,f.degree))return false;
+  if(f.field&&!(radarCore.matchesSearchText?radarCore.matchesSearchText(positiveFieldsText(s),f.field):normalized(positiveFieldsText(s)).includes(normalized(f.field))))return false;
   if(f.funding&&s.funding_type!==f.funding)return false;
   if(f.language&&!(radarCore.matchesSearchText?radarCore.matchesSearchText(hay,f.language):hay.includes(normalized(f.language))))return false;
   const deadline=deadlineOf(cycle);const days=deadline?(deadline.getTime()-Date.now())/864e5:null;
@@ -298,18 +304,24 @@ function compatibility(s, cycle) {
   }
   const reasons = [];
   let score = 0;
-  const level = normalized(s.level);
   const target = profile.target_level;
   if (!target) reasons.push("حدد المستوى المستهدف في ملفك لحساب أدق.");
-  else if ((target === "master" && /master|ماجستير/.test(level)) || (target === "phd" && /phd|doctor|دكتوراه/.test(level))) {
+  else if (matchesLevel(s.level, target)) {
     score += 30; reasons.push("المستوى يطابق هدفك (+30).");
   } else reasons.push("المستوى المعلن لا يطابق هدفك بوضوح (+0).");
 
   const field = normalized(profile.specialization);
-  const fields = `${s.fields || ""} ${s.name || ""} ${s.search_aliases || ""}`;
-  const normalizedFields = normalized(fields);
+  const fields = positiveFieldsText(s);
+  const normalizedFields = ` ${normalized(fields)} `;
+  const genericWords = new Set(["علوم", "علم", "دراسات", "عام", "عامه", "تخصص", "مجال", "science", "sciences", "studies", "general"]);
+  const distinctive = field.split(/\s+/).filter((word) => word.length > 2 && !genericWords.has(word));
+  const fieldMatches = Boolean(field) && (
+    (radarCore.matchesSearchText && radarCore.matchesSearchText(fields, profile.specialization)) ||
+    normalizedFields.includes(` ${field} `) ||
+    (distinctive.length > 0 && distinctive.every((word) => normalizedFields.includes(` ${word} `)))
+  );
   if (!field) reasons.push("أضف تخصصك لقياس ملاءمة المجال.");
-  else if ((radarCore.matchesSearchText && radarCore.matchesSearchText(fields, profile.specialization)) || normalizedFields.includes(field) || field.split(/\s+/).some((word) => word.length > 3 && normalizedFields.includes(word))) {
+  else if (fieldMatches) {
     score += 25; reasons.push("تخصصك يظهر ضمن مجالات المنحة (+25).");
   } else reasons.push("لم يظهر تخصصك صراحة في مجالات المنحة (+0).");
 
@@ -462,9 +474,8 @@ function renderCards() {
     const hay = radarCore.scholarshipSearchText
       ? radarCore.scholarshipSearchText(s)
       : normalized([s.name, s.provider, s.country, s.level, s.fields, s.funding_type, s.funding_coverage].filter(Boolean).join(" "));
-    const level = normalized(s.level);
-    if (activeFilter === "__master" && !/master|ماجستير/.test(level)) return false;
-    if (activeFilter === "__phd" && !/phd|doctor|دكتوراه/.test(level)) return false;
+    if (activeFilter === "__master" && !matchesLevel(s.level, "master")) return false;
+    if (activeFilter === "__phd" && !matchesLevel(s.level, "phd")) return false;
     if (activeFilter && !activeFilter.startsWith("__") && !(radarCore.matchesSearchText ? radarCore.matchesSearchText(hay, activeFilter) : hay.includes(normalized(activeFilter)))) return false;
     return !q || (radarCore.matchesScholarshipSearch ? radarCore.matchesScholarshipSearch(s, q) : hay.includes(normalized(q)));
   });
@@ -541,7 +552,7 @@ function renderScholarship(s) {
     const cta = el("a", "btn btn-gold profile-cta-link", "أكمل ملفك");
     cta.href = "account.html#profile";
     box.append(head,
-      el("small", "", `ملفك مكتمل ${match.completed}/7. لا نعرض نسبة مضللة قبل المستوى والتخصص ومعلومتين إضافيتين على الأقل.`),
+      el("small", "", `اكتمال ملفك ${match.completed}/7. لا نعرض نسبة مضللة قبل المستوى والتخصص ومعلومتين إضافيتين على الأقل.`),
       cta, reasonBox);
   } else {
     head.append(el("strong", "", "توافق أولي من بيانات ملفك"), el("span", "compatibility-score", `${match.score}%`));
@@ -643,10 +654,11 @@ function renderCompare() {
 async function addPipeline(cycleId, button) {
   if (!Number.isInteger(cycleId) || cycleId <= 0 || addingCycleIds.has(cycleId)) return;
   if (!user) {
-    goAccount("follow", "scholarships.html");
+    goAccount("follow");
     return;
   }
   addingCycleIds.add(cycleId);
+  let saved = false;
   if (button) {
     button.disabled = true;
     button.textContent = "جارٍ الإضافة…";
@@ -654,6 +666,7 @@ async function addPipeline(cycleId, button) {
   try {
     const { error } = await sb.rpc("add_pipeline_entry", { p_cycle_id: cycleId, p_stage: "interested" });
     if (error) throw error;
+    saved = true;
     if ($("pipelineMsg")) $("pipelineMsg").textContent = "أُضيفت المنحة إلى قائمتك.";
     await loadPipeline();
   } catch (error) {
@@ -662,9 +675,15 @@ async function addPipeline(cycleId, button) {
   } finally {
     addingCycleIds.delete(cycleId);
     if (button && button.isConnected) {
-      button.disabled = false;
-      button.textContent = "تابع هذه المنحة";
+      if (saved || pipelineByCycle.has(cycleId)) {
+        button.disabled = true;
+        button.textContent = "✓ محفوظة في قائمتي";
+      } else {
+        button.disabled = false;
+        button.textContent = "تابع هذه المنحة";
+      }
     }
+    updateSavedButtons();
   }
 }
 
@@ -843,7 +862,9 @@ async function syncProtectedUserState() {
       // Upload account-scoped local marks the server does not have yet.
       const serverTags = new Set(marksRes.data.map((r) => r.requirement_tag));
       for (const [tag, done] of Object.entries(documentChecks)) {
-        if (done && !serverTags.has(tag)) sb.rpc("set_document_mark", { p_requirement_tag: tag, p_done: true }).then(() => {});
+        if (done && !serverTags.has(tag)) sb.rpc("set_document_mark", { p_requirement_tag: tag, p_done: true })
+          .then(({ error }) => { if (error) console.debug("document mark upload unavailable", error.message); })
+          .catch((error) => console.debug("document mark upload unavailable", error));
       }
     }
     if (!compareRes.error && Array.isArray(compareRes.data)) {
@@ -851,8 +872,11 @@ async function syncProtectedUserState() {
         compareIds = new Set(compareRes.data.map((r) => Number(r.scholarship_id)).filter(Boolean).slice(0, 3));
         writeLocal(scopedKey("radar-compare"), [...compareIds]);
       } else if (compareIds.size) {
-        sb.rpc("set_compare_selection", { p_scholarship_ids: [...compareIds] }).then(() => {});
+        sb.rpc("set_compare_selection", { p_scholarship_ids: [...compareIds] })
+          .then(({ error }) => { if (error) console.debug("compare selection upload unavailable", error.message); })
+          .catch((error) => console.debug("compare selection upload unavailable", error));
       }
+      for (const box of document.querySelectorAll("[data-compare]")) box.checked = compareIds.has(Number(box.dataset.compare));
       if (PAGE === "scholarships") renderCompare();
     }
   } catch (error) { console.debug("protected user state sync unavailable", error); }
@@ -1044,7 +1068,7 @@ async function handleAuthSubmit(event) {
     setAuthMessage("الإعدادات غير مكتملة بعد.");
     return;
   }
-  const mode = event.submitter?.dataset.mode || "login";
+  const mode = event.submitter?.dataset.mode || $("authSubmit")?.dataset.mode || "login";
   const email = $("email").value.trim();
   const password = $("password").value;
   if (mode === "signup" && password.length < 10) {
@@ -1211,16 +1235,23 @@ async function handleChangePassword(event) {
   if (!sb || !user) return;
   const password = $("changePassword").value;
   if (password.length < 10) { accountToolsMessage("كلمة السر يجب أن تكون 10 أحرف على الأقل."); return; }
-  const { error } = await sb.auth.updateUser({ password });
-  $("changePassword").value = "";
-  accountToolsMessage(error ? "تعذر تغيير كلمة السر الآن." : "تم تغيير كلمة السر.");
-  if (error) console.error(error);
+  const button = event.submitter || $("changePasswordForm")?.querySelector("button[type=submit]");
+  if (button) button.disabled = true;
+  try {
+    const { error } = await sb.auth.updateUser({ password });
+    $("changePassword").value = "";
+    accountToolsMessage(error ? "تعذر تغيير كلمة السر الآن." : "تم تغيير كلمة السر.");
+    if (error) console.error(error);
+  } finally { if (button?.isConnected) button.disabled = false; }
 }
 async function handleLogoutAll() {
   if (!sb || !user) return;
-  const { error } = await sb.auth.signOut({ scope: "global" });
-  accountToolsMessage(error ? "تعذر تسجيل الخروج من كل الجلسات الآن." : "تم تسجيل الخروج من كل الجلسات.");
-  if (error) console.error(error);
+  const button = $("logoutAll"); if (button) button.disabled = true;
+  try {
+    const { error } = await sb.auth.signOut({ scope: "global" });
+    accountToolsMessage(error ? "تعذر تسجيل الخروج من كل الجلسات الآن." : "تم تسجيل الخروج من كل الجلسات.");
+    if (error) console.error(error);
+  } finally { if (button?.isConnected) button.disabled = false; }
 }
 async function handleExportData() {
   if (!sb || !user) return;
@@ -1292,8 +1323,10 @@ async function handleDeleteAccount() {
   /* Self-deletion needs a server-side RPC (delete_my_account) running as
      the authenticated user; the anon client cannot delete auth users.
      Never fake success if the RPC is not installed yet. */
+  const deleteButton = $("deleteAccount"); if (deleteButton) deleteButton.disabled = true;
   const { error } = await sb.rpc("delete_my_account");
   if (error) {
+    if (deleteButton?.isConnected) deleteButton.disabled = false;
     console.error(error);
     accountToolsMessage("تعذر تنفيذ حذف الحساب الآن، ولم يُحذف حسابك. حاول مرة أخرى أو تواصل مع إدارة النسخة التجريبية.");
     return;
@@ -1385,7 +1418,8 @@ function wireEvents() {
   $("sortSelect")?.addEventListener("change", () => { syncCatalogUrl(); renderCards(); });
   $("openFilters")?.addEventListener("click",()=>{const d=$("advancedFilters");if(d?.showModal)d.showModal();else d?.setAttribute("open","");});
   const filterMap={filterCountry:"country",filterDegree:"degree",filterField:"field",filterFunding:"funding",filterLanguage:"language",filterStatus:"status",filterFit:"fit"};
-  for(const [id,key] of Object.entries(filterMap)) $(id)?.addEventListener("input",event=>{advancedFilters[key]=event.target.value;if(key==="funding"&&activeFilter==="__full"&&advancedFilters.funding!=="full"){activeFilter="";for(const chip of document.querySelectorAll(".chip[data-filter]")){const active=!(chip.dataset.filter||"");chip.classList.toggle("is-active",active);chip.setAttribute("aria-pressed",active?"true":"false");}}renderCards();});
+  let filterDebounce = null;
+  for(const [id,key] of Object.entries(filterMap)) $(id)?.addEventListener("input",event=>{advancedFilters[key]=event.target.value;if(key==="funding"&&activeFilter==="__full"&&advancedFilters.funding!=="full"){activeFilter="";for(const chip of document.querySelectorAll(".chip[data-filter]")){const active=!(chip.dataset.filter||"");chip.classList.toggle("is-active",active);chip.setAttribute("aria-pressed",active?"true":"false");}}if(event.target.type==="search"){window.clearTimeout(filterDebounce);filterDebounce=window.setTimeout(renderCards,180);}else renderCards();});
   $("advancedFilters")?.addEventListener("keydown",event=>{if(event.key==="Enter"&&event.target.matches("input"))event.preventDefault();});
   $("advancedFilters")?.addEventListener("close",()=>{syncCatalogUrl();renderCards();});
   $("clearFilters")?.addEventListener("click",clearAllFilters);
@@ -1426,7 +1460,9 @@ function wireEvents() {
       }
       event.target.checked ? compareIds.add(id) : compareIds.delete(id);
       writeLocal(scopedKey("radar-compare"), [...compareIds]);
-      if (sb && user) sb.rpc("set_compare_selection", { p_scholarship_ids: [...compareIds] }).then(({ error }) => { if (error) console.debug("compare server sync unavailable", error.message); });
+      if (sb && user) sb.rpc("set_compare_selection", { p_scholarship_ids: [...compareIds] })
+        .then(({ error }) => { if (error) console.debug("compare server sync unavailable", error.message); })
+        .catch((error) => console.debug("compare server sync unavailable", error));
       renderCompare();
     }
   });
@@ -1435,7 +1471,7 @@ function wireEvents() {
     if (!form) return;
     event.preventDefault();
     const msg = form.querySelector(".msg");
-    if (!user || !sb) { goAccount("report", "scholarships.html"); return; }
+    if (!user || !sb) { goAccount("report"); return; }
     const message = form.elements.message.value.trim();
     const scholarshipId = Number(form.dataset.reportScholarship);
     if (!Number.isInteger(scholarshipId) || scholarshipId <= 0 || message.length < 3) {
@@ -1463,11 +1499,13 @@ function wireEvents() {
     if (!form || !user || !sb) return;
     event.preventDefault();
     const msg = form.querySelector(".msg");
+    const submitButton = event.submitter || form.querySelector("button[type=submit]");
+    if (submitButton) submitButton.disabled = true;
     const { data: savedStage, error } = await sb.from("pipeline").update({
       stage: form.elements.stage.value,
       next_step: form.elements.next_step.value.trim(),
     }).eq("user_id", user.id).eq("cycle_id", Number(form.dataset.pipelineCycle)).select("cycle_id");
-    if (error || savedStage?.length !== 1) { console.error(error); msg.textContent = "تعذر حفظ المرحلة. حدّث الصفحة وحاول مرة أخرى."; return; }
+    if (error || savedStage?.length !== 1) { console.error(error); msg.textContent = "تعذر حفظ المرحلة. حدّث الصفحة وحاول مرة أخرى."; if (submitButton?.isConnected) submitButton.disabled = false; return; }
     msg.textContent = "حُفظت المرحلة والخطوة التالية.";
     await loadPipeline();
   });
@@ -1563,12 +1601,16 @@ function init() {
     // scholarships loads profile+pipeline; pipeline/calendar pipeline only.
     // Auth events never rebuild the 50 cards unless the account scope
     // actually changed on the scholarships page.
+    const identityEvent = scopeChanged || ["INITIAL_SESSION", "SIGNED_IN", "SIGNED_OUT"].includes(event);
+    if (!identityEvent) return;
     window.setTimeout(() => {
       if (PAGE === "account" || PAGE === "scholarships") loadProfile();
       if (user && ["scholarships", "pipeline", "calendar", "account"].includes(PAGE)) { syncProtectedUserState(); touchMyActivity(); }
       if (["scholarships", "pipeline", "calendar"].includes(PAGE)) {
-        if (user) loadPipeline();
-        else clearPipeline("سجّل الدخول لعرض المنح التي تتابعها.");
+        // Pipeline rendering needs the catalog; loadScholarships triggers it
+        // once data arrives, so auth does not fetch it twice on first open.
+        if (user && scholarshipsLoaded) loadPipeline();
+        else if (!user) clearPipeline("سجّل الدخول لعرض المنح التي تتابعها.");
       }
       if (scopeChanged && PAGE === "scholarships" && scholarshipsLoaded) renderCards();
       void previousUserId;
@@ -1657,7 +1699,8 @@ function renderCalendar() {
   wrap.append(legend);
 
   if (calendarView === "upcoming") {
-    const startOfToday = new Date(); startOfToday.setHours(0, 0, 0, 0);
+    const tp = cairoTodayParts();
+    const startOfToday = cairoWallToDate(tp.year, tp.month, tp.day, 0, 0, 0);
     const upcoming = events.filter((ev) => ev.at >= startOfToday).slice(0, 40);
     if (!upcoming.length) {
       wrap.append(emptyState("لا مواعيد قادمة", "كل مواعيد منحك المحفوظة مرت أو لم تُعلن بعد."));
@@ -1688,7 +1731,8 @@ function renderCalendar() {
   const cairoPartsOf = (date) => Object.fromEntries(new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Cairo", year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(date).map((part) => [part.type, Number(part.value)]));
   const monthEvents = events.filter((ev) => { const p = cairoPartsOf(ev.at); return p.year === year && p.month === month + 1; });
   if (!monthEvents.length) {
-    const startOfToday = new Date(); startOfToday.setHours(0, 0, 0, 0);
+    const tp = cairoTodayParts();
+    const startOfToday = cairoWallToDate(tp.year, tp.month, tp.day, 0, 0, 0);
     const upcomingCount = events.filter((ev) => ev.at >= startOfToday).length;
     const quiet = el("div", "calendar-quiet");
     quiet.append(el("strong", "", "شهر هادئ"));
@@ -1706,11 +1750,11 @@ function renderCalendar() {
   for (const name of DAY_NAMES) grid.append(el("div", "calendar-dayname", name));
   const firstOffset = new Date(year, month, 1).getDay();
   const daysInMonth = new Date(year, month + 1, 0).getDate();
-  const today = new Date();
+  const todayParts = cairoTodayParts();
   for (let i = 0; i < firstOffset; i++) grid.append(el("div", "calendar-cell empty"));
   for (let day = 1; day <= daysInMonth; day++) {
     const cell = el("div", "calendar-cell" +
-      ((() => { const p = cairoTodayParts(); return p.year === year && p.month === month + 1 && p.day === day; })() ? " today" : ""));
+      (todayParts.year === year && todayParts.month === month + 1 && todayParts.day === day ? " today" : ""));
     cell.append(el("span", "calendar-num", String(day)));
     for (const ev of monthEvents) {
       if (cairoPartsOf(ev.at).day === day) {

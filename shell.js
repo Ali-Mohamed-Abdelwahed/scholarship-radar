@@ -31,12 +31,8 @@
     authBox.append(link);
   };
   paint(null); // never leave account state blank if CDN/session is slow
-  const cfg = window.RADAR_CONFIG || {};
-  const configured = Boolean(cfg.supabaseUrl && cfg.supabaseAnonKey &&
-    !String(cfg.supabaseAnonKey).startsWith("REPLACE_") && window.supabase &&
-    typeof window.supabase.createClient === "function");
-  if (!configured) return;
-  const sb = window.supabase.createClient(cfg.supabaseUrl, cfg.supabaseAnonKey);
+  const sb = typeof window.getRadarSupabaseClient === "function" ? window.getRadarSupabaseClient() : null;
+  if (!sb) return;
   let ownerCheckSeq = 0;
   const paintOwnerLink = async (user) => {
     const seq = ++ownerCheckSeq;

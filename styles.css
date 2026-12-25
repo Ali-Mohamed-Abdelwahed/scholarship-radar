@@ -283,7 +283,7 @@ details.service-box summary{cursor:pointer;font-weight:700;color:var(--emerald)}
   .hero-cta .btn{width:100%}
 }
 
-/* ChatGPT direction + motion + blue/violet accents Dec 17 */
+/* Direction + motion + blue/violet accents Dec 17 */
 .scholarship{transition:transform .2s ease,box-shadow .2s ease,border-color .2s ease}
 .scholarship:hover{transform:translateY(-3px);border-color:#CDD8D1}
 .btn{transition:transform .15s ease,background .15s ease,box-shadow .15s ease}
@@ -397,7 +397,7 @@ input[type="date"]{font:inherit;color:var(--ink);background:#fff}
 .calendar-cell.today{background:#fdf8ec}
 .calendar-num{font-size:13px;color:var(--muted)}
 
-/* ===== Academic Intelligence 2.0 — ChatGPT design pass Dec 17 =====
+/* ===== Academic Intelligence 2.0 — design pass Dec 17 =====
    Density fix, not identity change. Green = identity/status,
    blue = information/dates/detail links, violet = analysis only. */
 :root{
@@ -924,3 +924,67 @@ body.modal-open{overflow:hidden}
 .funding-list dt{font-weight:800;color:var(--forest)}
 .funding-list dd{margin:0;color:var(--muted);line-height:1.75;overflow-wrap:anywhere}
 @media(max-width:520px){.funding-list{grid-template-columns:1fr;gap:3px}.funding-list dd{margin-bottom:8px}}
+
+/* ===== Alpha merged pass: calm depth + verified contrast/compare fixes =====
+   No tilt, parallax, entrance hiding, card reordering, or JS-gated fixes.
+   Content is fully visible with JavaScript disabled. */
+.scholarship,.compare-card,.card,.steps li,.trust-strip div,.nearest-card{
+  background-image:linear-gradient(180deg,#fff 0%,#FCFCF9 100%);
+  border-color:#DCE3DA;
+  box-shadow:0 1px 2px rgba(16,44,39,.06),0 10px 24px rgba(16,44,39,.07),inset 0 1px 0 rgba(255,255,255,.9);
+}
+@media (hover:hover) and (pointer:fine){
+  .scholarship:hover,.compare-card:hover,.nearest-card:hover{
+    box-shadow:0 10px 24px rgba(16,44,39,.07),0 14px 30px rgba(16,44,39,.10),inset 0 1px 0 rgba(255,255,255,.9);
+    border-color:#CBD8CE;
+  }
+}
+/* AA contrast on the backgrounds actually used (measured, see report). */
+.status.expected{background:#F3EAD9;color:#6E5424}
+.brand small{color:var(--gold-text)}
+.verified,.fineprint{color:#55635C}
+.hero .fineprint{color:#9db4aa}
+.deadline{gap:8px 12px;padding:12px 14px;box-shadow:0 1px 2px rgba(16,44,39,.05)}
+.deadline span:first-child{color:#4C5A54;font-weight:600}
+.deadline strong{font-variant-numeric:tabular-nums;line-height:1.35}
+.result-count{background:var(--sage);color:var(--forest);border-radius:999px;padding:5px 14px;font-weight:800}
+/* Compare: one 170px label column, labels wrap instead of spilling. */
+.compare-table th:first-child,.compare-table td:first-child{width:170px;min-width:170px;max-width:170px}
+.compare-table .compare-label{white-space:normal;overflow-wrap:anywhere}
+@media (min-width:901px){
+  /* overflow-x:clip (not auto) keeps the page as the vertical scrollport, so
+     the header can stick below the topbar; fixed table layout fits 901px+.
+     Measured topbar: 135-139px at 901-1024 (nav wraps), 75px at 1440. */
+  .compare-scroll{overflow-x:clip;overflow-y:visible}
+  .compare-table{overflow:visible}
+  .compare-table thead th{top:140px}
+  .compare-table tbody tr:nth-child(even) td{background:#FCFCF9}
+}
+@media (min-width:1280px){
+  .compare-table thead th{top:76px}
+}
+@media (max-width:900px){
+  .compare-attribute{padding:14px}
+  .compare-attribute h3{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;font-size:15.5px;line-height:1.5;margin:0 0 8px}
+  .compare-attribute h3 .diff-badge{margin-inline-start:0}
+  .compare-value{padding:10px 0}
+  .compare-value strong{display:block;line-height:1.55;color:var(--forest);overflow-wrap:anywhere}
+  .compare-value span{display:block;margin-top:2px;color:#4C5A54;line-height:1.65;overflow-wrap:anywhere}
+}
+@media (max-width:400px){
+  .deadline{padding:11px 12px;gap:6px 10px}
+  .deadline span:first-child{flex:1 1 100%}
+  .hero-search{padding:5px}
+  .hero-search input{font-size:16px;padding:10px}
+  .hero-search .btn{min-width:74px;padding-inline:12px}
+}
+
+/* Focus/placeholder/overflow hardening (merged pass) */
+input::placeholder{color:#55635C;opacity:1}
+.scholarship{overflow:visible}
+.scholarship:focus-within{box-shadow:0 10px 24px rgba(16,44,39,.07),0 0 0 3px rgba(50,109,154,.35)}
+.hero :focus-visible,.detail-hero :focus-visible,.bottom-nav a:focus-visible,.closing :focus-visible{
+  outline:3px solid #fff;outline-offset:2px;box-shadow:0 0 0 6px var(--blue);
+}
+body{overflow-x:hidden}
+@supports (overflow:clip){body{overflow-x:clip}}

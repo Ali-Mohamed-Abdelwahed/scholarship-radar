@@ -4,15 +4,7 @@
    scholarship they follow, plus the rough weekly time estimate.
    All DB/user data is rendered via textContent / DOM nodes, never innerHTML. */
 
-const cfg = window.RADAR_CONFIG || {};
-const configured = Boolean(
-  cfg.supabaseUrl &&
-  cfg.supabaseAnonKey &&
-  !String(cfg.supabaseAnonKey).startsWith("REPLACE_") &&
-  window.supabase &&
-  typeof window.supabase.createClient === "function"
-);
-const sb = configured ? window.supabase.createClient(cfg.supabaseUrl, cfg.supabaseAnonKey) : null;
+const sb = typeof window.getRadarSupabaseClient === "function" ? window.getRadarSupabaseClient() : null;
 
 const $ = (id) => document.getElementById(id);
 const STAGE_LABELS = { interested: "مهتم", preparing: "أجهّز", applied: "قدّمت", result: "النتيجة" };

@@ -26,7 +26,7 @@
   const SYNONYM_GROUPS = [
     ["زراعه", "زراعي", "زراعيه", "علوم زراعيه", "agriculture", "agricultural", "agronomy"],
     ["غذاء", "اغذيه", "غذائيه", "علوم الاغذيه", "علوم اغذيه", "علوم غذائيه", "food", "food science", "food technology"],
-    ["ماجستير", "ماستر", "دراسات عليا", "master", "masters", "msc", "ma", "graduate"],
+    ["ماجستير", "ماستر", "master", "masters", "msc", "ms"],
     ["دكتوراه", "phd", "doctorate", "doctoral"],
     ["بكالوريوس", "bachelor", "undergraduate", "bsc", "ba"],
     ["هندسه", "engineering", "engineer"],
@@ -40,7 +40,7 @@
     ["تربيه", "تعليم", "education"],
     ["بيئه", "مناخ", "environment", "environmental", "climate"],
     ["اقتصاد", "economics", "economic"],
-    ["تمويل كامل", "fully funded", "full funding", "full"],
+    ["تمويل كامل", "fully funded", "full funding"],
     ["تمويل جزئي", "partial funding", "partial"],
     // Countries present in the current catalog and likely Arabic queries.
     ["المانيا", "الماني", "المانيه", "germany", "german", "deutschland"],
@@ -109,12 +109,55 @@
     return normalizeSearchText(`${base} ${additions.join(" ")}`);
   }
 
+  // Editorial negation must not become a positive search match. Remove only
+  // explicit negated clauses from free-text fields/notes; structured fields
+  // (name, level, country) and positive clauses stay searchable. The root
+  // data cleanup remains a separate gate: notes belong outside fields.
+  function stripNegatedClauses(value) {
+    return String(value || "")
+      .split(/(?<=[.;؛\n])\s+/)
+      .map((clause) => clause
+        .replace(/\b[^,;؛]*\bnot\s+(?:an?\s+|the\s+)?[^,;؛]*/gi, " ")
+        .replace(/\bno\s+(?:agriculture|food|engineering|medicine|law|business)\b[^,;؛]*/gi, " ")
+        .replace(/(?:ليست|ليس|غير\s+مدرج(?:ة)?|غير\s+مشمول(?:ة)?|لا\s+يشمل|لا\s+تتضمن)[^,;؛]*/g, " "))
+      .join(" ");
+  }
+
   function scholarshipSearchText(scholarship) {
     const s = scholarship || {};
+    const levelLabels = [
+      matchesLevel(s.level, "master") ? "ماجستير" : "",
+      matchesLevel(s.level, "phd") ? "دكتوراه" : "",
+      matchesLevel(s.level, "bachelor") ? "بكالوريوس" : "",
+    ].filter(Boolean).join(" ");
     return expandedSearchText([
-      s.name, s.slug, s.provider, s.country, s.level, s.fields,
-      s.funding_type, s.funding_coverage, s.search_aliases, s.public_notes,
+      s.name, s.slug, s.provider, s.country, s.level, levelLabels,
+      stripNegatedClauses(s.fields),
+      s.funding_type, fundingArabic(s).typeLabel, s.funding_coverage,
+      stripNegatedClauses(s.search_aliases),
+      stripNegatedClauses(s.public_notes),
     ].filter(Boolean).join(" "));
+  }
+
+  // Degree matching reads the structured level field only. In particular,
+  // "graduate" or "ma" inside a scholarship name can never imply a master,
+  // while a level value of MA/MS/MSc still can.
+  function matchesLevel(levelValue, target) {
+    const level = ` ${normalizeSearchText(levelValue)} `;
+    if (!level.trim() || !target) return false;
+    if (target === "master") {
+      return /\b(master|masters|msc|ms|ma|m sc|m a)\b/.test(level) ||
+        level.includes(" ماجستير ") || level.includes(" ماستر ");
+    }
+    if (target === "phd") {
+      return /\b(phd|doctorate|doctoral|doctor)\b/.test(level) ||
+        level.includes(" دكتوراه ");
+    }
+    if (target === "bachelor") {
+      return /\b(bachelor|bachelors|undergraduate|bsc|ba|b sc|b a)\b/.test(level) ||
+        level.includes(" بكالوريوس ");
+    }
+    return false;
   }
 
   function matchesSearchText(haystackValue, queryValue) {
@@ -241,18 +284,25 @@
     malaysia:"ماليزيا", indonesia:"إندونيسيا", india:"الهند", pakistan:"باكستان",
     brunei:"بروناي", taiwan:"تايوان", singapore:"سنغافورة", "south africa":"جنوب أفريقيا",
     egypt:"مصر", multiple:"دول متعددة", various:"دول متعددة", europe:"أوروبا",
+    portugal: "البرتغال", estonia: "إستونيا", ghana: "غانا", lithuania: "ليتوانيا", croatia: "كرواتيا", mexico: "المكسيك", azerbaijan: "أذربيجان", slovakia: "سلوفاكيا", greece: "اليونان", kazakhstan: "كازاخستان",
   };
   function countryArabic(value) {
     if (!value) return "الدولة غير معلنة في البيانات المنظمة";
+    const parts = String(value).split(/\s*[/،,]\s*/).filter(Boolean);
+    if (parts.length > 1) {
+      return parts.map((part) => countryArabic(part)).join(" / ");
+    }
+    const raw = String(value).trim().toLowerCase();
+    if (raw === "türkiye" || raw === "turkiye" || raw === "turkey") return "تركيا";
     return COUNTRY_AR[normalizeSearchText(value)] || String(value);
   }
   function levelArabic(value) {
     const level = normalizeSearchText(value);
     if (!level) return "المستوى غير معلن في البيانات المنظمة";
     const labels = [];
-    if (/\b(master|masters|msc|ma|graduate)\b/.test(level) || level.includes("ماجستير")) labels.push("ماجستير");
-    if (/\b(phd|doctorate|doctoral)\b/.test(level) || level.includes("دكتوراه")) labels.push("دكتوراه");
-    if (/\b(bachelor|undergraduate|bsc|ba)\b/.test(level) || level.includes("بكالوريوس")) labels.push("بكالوريوس");
+    if (matchesLevel(value, "master")) labels.push("ماجستير");
+    if (matchesLevel(value, "phd")) labels.push("دكتوراه");
+    if (matchesLevel(value, "bachelor")) labels.push("بكالوريوس");
     return labels.length ? [...new Set(labels)].join(" / ") : String(value);
   }
 
@@ -262,6 +312,8 @@
     scholarshipSearchText,
     matchesSearchText,
     matchesScholarshipSearch,
+    matchesLevel,
+    stripNegatedClauses,
     profileReadiness,
     fundingArabic,
     countryArabic,

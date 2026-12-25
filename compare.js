@@ -1,9 +1,5 @@
 "use strict";
-const cfg = window.RADAR_CONFIG || {};
-const configured = Boolean(cfg.supabaseUrl && cfg.supabaseAnonKey &&
-  !String(cfg.supabaseAnonKey).startsWith("REPLACE_") && window.supabase &&
-  typeof window.supabase.createClient === "function");
-const sb = configured ? window.supabase.createClient(cfg.supabaseUrl, cfg.supabaseAnonKey) : null;
+const sb = typeof window.getRadarSupabaseClient === "function" ? window.getRadarSupabaseClient() : null;
 /* public_scholarships optional-column fallback:start
    The live view may not expose search_aliases/public_notes yet. Try the full
    select first; retry once without only those optional columns when PostgREST
@@ -33,6 +29,8 @@ const dateFmt = (v)=>{ const d=parseDeadline(v); return !d?"غير معلن":d.t
 
 let compareScope = "guest";
 let compareLoadSeq = 0;
+let authBooted = false;
+let lastAuthScope = null;
 function savedCompareIds(){
   try{
     const raw=localStorage.getItem(`radar-compare:${compareScope}`);
@@ -40,19 +38,25 @@ function savedCompareIds(){
     return Array.isArray(value)?[...new Set(value.map(Number).filter(v=>Number.isInteger(v)&&v>0))].slice(0,3):[];
   }catch{return[];}
 }
-async function load(){
+async function load(sessionArg){
   const seq=++compareLoadSeq;
   const box = $("compare");
   if (sb) {
-    const { data, error } = await sb.auth.getSession();
-    if (seq !== compareLoadSeq) return;
-    if (error) {
-      const retry=el("button","btn btn-gold","حاول مرة أخرى"); retry.type="button";
-      retry.addEventListener("click",load);
-      box.replaceChildren(el("p","msg","تعذر التحقق من جلستك، لذلك لم نعرض اختيار مقارنة محفوظًا. حاول مرة أخرى."),retry);
-      return;
+    let session = sessionArg;
+    if (session === undefined) {
+      const { data, error } = await sb.auth.getSession();
+      if (seq !== compareLoadSeq) return;
+      if (error) {
+        const retry=el("button","btn btn-gold","حاول مرة أخرى"); retry.type="button";
+        retry.addEventListener("click",()=>load());
+        box.replaceChildren(el("p","msg","تعذر التحقق من جلستك، لذلك لم نعرض اختيار مقارنة محفوظًا. حاول مرة أخرى."),retry);
+        return;
+      }
+      session = data?.session || null;
     }
-    compareScope = data?.session?.user?.id || "guest";
+    compareScope = session?.user?.id || "guest";
+    lastAuthScope = compareScope;
+    authBooted = true;
   }
   const ids = (new URLSearchParams(location.search).get("ids") || "")
     .split(",").map((v)=>Number(v.trim())).filter((v)=>Number.isInteger(v) && v > 0);
@@ -72,12 +76,14 @@ async function load(){
     sb.from("public_requirements").select("tag,name,lead_days"),
     sb.from("public_scholarship_documents").select("scholarship_id,requirement_tag").in("scholarship_id", uniqueIds),
   ]);
+  if (seq !== compareLoadSeq) return; // a newer identity/load superseded this response
   const failed=[sRes,cRes,reqRes,docRes].find(r=>r.error);
   if(failed) throw failed.error;
   } catch(error) {
+    if (seq !== compareLoadSeq) return;
     console.error(error);
     const retry=el("button","btn btn-gold","حاول مرة أخرى"); retry.type="button";
-    retry.addEventListener("click",load);
+    retry.addEventListener("click",()=>load());
     box.replaceChildren(el("p","msg","تعذر تحميل المقارنة الآن. تحقق من اتصالك."),retry);
     return;
   }
@@ -166,7 +172,7 @@ async function load(){
   }));
   row("عدد المستندات", list.map((s)=>`${(docsOf.get(Number(s.id))||[]).length} مستندًا`));
   row("المستندات المطلوبة", list.map((s)=>{
-    const tags = docsOf.get(Number(s.id)) || [];
+    const tags = [...(docsOf.get(Number(s.id)) || [])].sort();
     if (!tags.length) return "لم تُربط مستندات منظمة بعد؛ راجع المصدر الرسمي.";
     const wrap = el("div");
     wrap.append(el("strong", "", `${tags.length} مستندًا`));
@@ -204,5 +210,23 @@ async function load(){
   const hint = el("p", "compare-hint", "على الفون تظهر الخصائص في كتل واضحة، وعلى الشاشة الكبيرة جدول جنبًا إلى جنب.");
   box.replaceChildren(tools,hint,scroller,attributes);
 }
-if (sb) sb.auth.onAuthStateChange(()=>{ window.setTimeout(load,0); });
-load();
+if (sb) {
+  sb.auth.onAuthStateChange((event, session)=>{
+    const nextScope = session?.user?.id || "guest";
+    if (!authBooted) {
+      if (event !== "INITIAL_SESSION") return;
+      authBooted = true; lastAuthScope = nextScope;
+      window.setTimeout(()=>load(session),0);
+      return;
+    }
+    // TOKEN_REFRESHED / USER_UPDATED for the same scope must not rebuild the
+    // page (it would clear the differences-only checkbox and focus).
+    if (nextScope === lastAuthScope) return;
+    lastAuthScope = nextScope;
+    window.setTimeout(()=>load(session),0);
+  });
+  // Safety net only: if INITIAL_SESSION never arrives, load via getSession.
+  window.setTimeout(()=>{ if (!authBooted) load(); }, 3000);
+} else {
+  load(null);
+}

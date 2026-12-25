@@ -3,11 +3,8 @@
    and never receives invite-code values, passwords, or private user notes. */
 (function () {
   const $ = (id) => document.getElementById(id);
-  const cfg = window.RADAR_CONFIG || {};
-  const configured = Boolean(cfg.supabaseUrl && cfg.supabaseAnonKey &&
-    !String(cfg.supabaseAnonKey).startsWith("REPLACE_") && window.supabase &&
-    typeof window.supabase.createClient === "function");
-  const sb = configured ? window.supabase.createClient(cfg.supabaseUrl, cfg.supabaseAnonKey) : null;
+  const sb = typeof window.getRadarSupabaseClient === "function" ? window.getRadarSupabaseClient() : null;
+  const configured = Boolean(sb);
 
   const gate = $("ownerGate");
   const gateTitle = $("ownerGateTitle");
