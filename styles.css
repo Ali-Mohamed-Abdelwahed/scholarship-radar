@@ -2,6 +2,7 @@
    Deep Forest #102C27 · Emerald #1C5144 · Muted Gold #C5A46D
    Warm Ivory #F6F4EE · Soft Sage #DCE8E1 */
 :root{
+  --radar-header-height:76px;
   --forest:#102C27; --emerald:#176B56; --gold:#B58B4C; --ivory:#F8F7F2; --sage:#E5F1EC; --blue:#326D9A; --violet:#6D5BD0;
   --ink:#25332F; --muted:#68766F; --faint:#7d8f87; --line:#dde3da; --card:#fff;
   --radius:18px; --shadow:0 10px 34px rgba(16,44,39,.10);
@@ -952,16 +953,21 @@ body.modal-open{overflow:hidden}
 .compare-table th:first-child,.compare-table td:first-child{width:170px;min-width:170px;max-width:170px}
 .compare-table .compare-label{white-space:normal;overflow-wrap:anywhere}
 @media (min-width:901px){
+  :root{--radar-header-height:140px}
   /* overflow-x:clip (not auto) keeps the page as the vertical scrollport, so
      the header can stick below the topbar; fixed table layout fits 901px+.
      Measured topbar: 135-139px at 901-1024 (nav wraps), 75px at 1440. */
   .compare-scroll{overflow-x:clip;overflow-y:visible}
   .compare-table{overflow:visible}
-  .compare-table thead th{top:140px}
+  .compare-table thead th{top:var(--radar-header-height,140px)}
   .compare-table tbody tr:nth-child(even) td{background:#FCFCF9}
 }
-@media (min-width:1280px){
-  .compare-table thead th{top:76px}
+@media (min-width:1120px){
+  /* Mini-header unwraps to 75px by 1105px (measured); 1120 keeps a margin
+     so the sticky compare head never slides under a wrapped header.
+     Before this, 1105-1279px had a 65px gap under the header. */
+  :root{--radar-header-height:76px}
+  .compare-table thead th{top:var(--radar-header-height,76px)}
 }
 @media (max-width:900px){
   .compare-attribute{padding:14px}
@@ -988,3 +994,88 @@ input::placeholder{color:#55635C;opacity:1}
 }
 body{overflow-x:hidden}
 @supports (overflow:clip){body{overflow-x:clip}}
+
+/* Round-2 ease fixes 2026-12-25: honest timeline, Arabic-first documents,
+   no-JS explanation, AA footer, 44px touch targets. No motion added. */
+.brand{min-height:44px}
+footer{color:#5F6F68}
+footer p{color:#5F6F68}
+.noscript-note{margin:18px auto;padding:16px 18px;max-width:1180px;background:#FBF6EA;border:1.5px dashed #C08A4A;border-radius:16px;color:#4C5B55;line-height:1.75}
+.noscript-note strong{color:var(--forest)}
+.noscript-note p{margin:4px 0 0}
+.doc-en{display:block;font-size:12.5px;color:#5A6B64;font-weight:500;direction:ltr;text-align:right;margin-top:2px;line-height:1.55;overflow-wrap:anywhere}
+.compare-docs li{line-height:1.6}
+.tl-now-summary{margin:12px 0 0;padding:11px 13px;border:1px solid #E3D8BF;background:#FBF6EA;border-radius:12px;font-size:14.5px;color:#4C5B55;line-height:1.75;font-weight:600}
+.tl-now-summary.is-closed{border-color:#E2C4C4;background:#FBF1F1;color:#6B3434}
+.timeline-list-status{font-weight:700;color:#8A3F12}
+.timeline-list .doc-en{margin:0 0 2px}
+.checklist label,.doc label{min-height:44px;padding-block:6px}
+.checklist label{align-items:center}
+.doc label{align-items:flex-start}
+.checklist input{margin-top:0}
+.doc input[type="checkbox"]{margin-top:3px}
+.detail-state-title{font-size:clamp(26px,4vw,36px);line-height:1.45;color:var(--forest);margin:18px 0 8px}
+@media (max-width:359px){
+  .brand small{display:none}
+}
+@media (max-width:700px){
+  .timeline-step.late:not(.done) .timeline-step-dot{border-color:#C08A4A;background:#fff}
+  .timeline-step.late:not(.done) .timeline-step-status{color:#8A3F12}
+  .timeline-step.closing .timeline-step-dot{border-color:#8c2b2b;background:#8c2b2b}
+  .timeline-step.closing .timeline-step-status{color:#8c2b2b}
+}
+
+/* Antigravity round-2: timeline dots are markers, not controls. */
+.timeline-dot{cursor:default}
+.compare-table thead th a:focus-visible{outline:3px solid #fff;outline-offset:2px;box-shadow:0 0 0 6px var(--blue)}
+.compare-msg{flex:1 1 100%;margin:4px 0 0;color:#8A3F12;font-weight:700;font-size:14.5px}
+.timeline-dot.late{border-color:#C08A4A}
+.timeline-dot.late[data-closed="true"]{border-color:#8c2b2b}
+
+
+/* Guest follow: device-only pipeline/calendar/migration */
+.guest-notice{margin:1rem 0;padding:1rem;border:1px solid var(--line,#d8e2dc);border-radius:16px;background:var(--surface,#fff)}
+.guest-notice h2{margin:.1rem 0 .5rem;font-size:1.15rem}
+.guest-notice p{line-height:1.8}
+.pipeline-tools{align-items:center;gap:.65rem;flex-wrap:wrap}
+.pipeline-tools .btn{min-height:44px}
+.pipeline-tools .msg{flex:1 1 220px;margin:0}
+.guest-calendar-note{margin:.75rem 0;padding:.75rem 1rem;border-inline-start:4px solid var(--gold,#c5a46d);background:rgba(197,164,109,.12);line-height:1.8}
+.detail-follow{margin-top:1rem}
+.guest-device-note{max-width:72ch;line-height:1.8}
+@media (max-width:520px){.pipeline-tools .btn{flex:1 1 100%}.guest-notice{padding:.9rem}}
+/* IA fit pass: two-path home, profile tab, fit/all segmented, type chips. */
+.hero-paths{margin:22px 0 14px}
+.hero-paths .btn{min-height:52px;display:inline-flex;align-items:center;justify-content:center;text-align:center}
+.hero-search-secondary{max-width:560px}
+.hero .fineprint{max-width:620px}
+.profile-first-actions{display:flex;gap:10px;flex-wrap:wrap;justify-content:flex-end}
+.profile-first-actions .btn{min-height:48px;display:inline-flex;align-items:center;justify-content:center;text-align:center}
+.profile-fit-action{margin:14px 0 0}
+.profile-fit-action .btn{min-height:48px;display:inline-flex;align-items:center;justify-content:center}
+.catalog-view{display:grid;grid-template-columns:1fr 1fr;gap:4px;max-width:560px;margin:0 0 12px;padding:4px;border:1px solid var(--line);border-radius:999px;background:#EEF3EF}
+.catalog-view-btn{font:inherit;font-weight:800;min-height:48px;border:0;border-radius:999px;padding:10px 14px;background:transparent;color:var(--forest);cursor:pointer}
+.catalog-view-btn.is-active{background:var(--forest);color:#fff;box-shadow:0 4px 14px rgba(16,44,39,.18)}
+.catalog-view-btn:focus-visible,.chip:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.fit-summary{margin:0 0 12px;padding:12px 14px;border:1px solid #D8E2D8;border-radius:14px;background:#F4F8F4;color:#40534B;line-height:1.8;font-weight:600}
+.catalog-search .catalog-chips{display:flex;flex-wrap:wrap;overflow:visible;gap:8px;margin:0 0 6px}
+.catalog-search .chip{min-height:44px;padding:9px 15px}
+@media(max-width:700px){
+  .hero-paths{display:grid;grid-template-columns:1fr;gap:10px}
+  .hero-paths .btn{width:100%}
+  .profile-first-actions{display:grid;grid-template-columns:1fr;width:100%}
+  .profile-first-actions .btn{width:100%}
+  .catalog-view{max-width:none}
+  .catalog-view-btn{font-size:15px;padding-inline:8px}
+  .catalog-search .catalog-chips{flex-wrap:wrap;overflow:visible}
+}
+@media(max-width:360px){
+  .catalog-view-btn{font-size:14px}
+  .catalog-search .chip{padding-inline:12px}
+}
+
+.about-feedback{margin-top:14px}
+.about-feedback-link{min-height:44px;max-width:100%;display:inline-flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:6px;padding:10px 14px;border:1px solid var(--line);border-radius:999px;background:#fff;color:var(--forest);font-weight:800;text-decoration:none;overflow-wrap:anywhere}
+.about-feedback-link:hover{text-decoration:underline;text-underline-offset:4px}
+.about-feedback-link:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.about-feedback-link span{direction:ltr;unicode-bidi:isolate;font-size:.88em;letter-spacing:-.01em}

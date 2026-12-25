@@ -56,12 +56,42 @@ function migrateChecks(scope){
   if (changed) saveChecks(scope);
 }
 const docDone = (tag) => Boolean(checks[tag]);
+const RETURN_ALLOWLIST = new Set(["index.html","scholarships.html","pipeline.html","overview.html","calendar.html","compare.html","account.html","owner.html"]);
+const RETURN_LABELS = {"index.html":"الرئيسية","scholarships.html":"المنح","pipeline.html":"قائمتي","overview.html":"رؤية عامة","calendar.html":"التقويم","compare.html":"المقارنة","account.html":"حسابي","owner.html":"لوحة المالك"};
+function safeReturn() {
+  try {
+    const raw = new URLSearchParams(location.search).get("return");
+    if (!raw) return { href: "scholarships.html", label: "المنح" };
+    const url = new URL(raw, location.href);
+    const file = url.pathname.split("/").pop() || "index.html";
+    if (url.origin !== location.origin || !RETURN_ALLOWLIST.has(file)) return { href: "scholarships.html", label: "المنح" };
+    return { href: file + url.search, label: RETURN_LABELS[file] || "المنح" };
+  } catch { return { href: "scholarships.html", label: "المنح" }; }
+}
+function backLink(text) {
+  const dest = safeReturn();
+  const back = el("a", "btn btn-ghost", text || `العودة إلى ${dest.label}`);
+  back.href = dest.href;
+  return back;
+}
+function paintDetailNav() {
+  const links = document.querySelectorAll(".detail-nav .back-link");
+  if (!links.length) return;
+  const dest = safeReturn();
+  links[0].href = dest.href;
+  links[0].textContent = `→ العودة إلى ${dest.label}`;
+  if (links[1] && dest.href.split(/[?#]/)[0] === "pipeline.html") links[1].classList.add("hidden");
+}
+paintDetailNav();
 
 async function load(sessionArg){
   const seq = ++detailLoadSeq;
   const box = $("detail");
   const id = Number(new URLSearchParams(location.search).get("id"));
-  if(!sb || !Number.isInteger(id) || id<=0){ box.replaceChildren(el("p","msg","تعذر تحميل المنحة.")); return; }
+  if(!sb || !Number.isInteger(id) || id<=0){
+    const back=backLink();
+    box.replaceChildren(el("h1","detail-state-title","تعذر تحميل المنحة"),el("p","msg","رابط المنحة غير مكتمل أو غير صحيح."),back); return;
+  }
   let reqScope = "guest";
   try {
     let session = sessionArg;
@@ -82,7 +112,7 @@ async function load(sessionArg){
     sessionVerified = false;
     const retry=el("button","btn btn-gold","حاول مرة أخرى"); retry.type="button";
     retry.addEventListener("click",()=>load());
-    box.replaceChildren(el("p","msg","تعذر التحقق من جلستك، لذلك لم نعرض أو نحفظ علامات وملاحظات حتى لا تختلط بين الحسابات."),retry);
+    box.replaceChildren(el("h1","detail-state-title","تعذر التحقق من جلستك"),el("p","msg","لم نعرض أو نحفظ علامات وملاحظات حتى لا تختلط بين الحسابات."),retry);
     return;
   }
   checks = readScoped("radar-document-checks");
@@ -111,12 +141,15 @@ async function load(sessionArg){
     console.error(error);
     const retry=el("button","btn btn-gold","حاول مرة أخرى"); retry.type="button";
     retry.addEventListener("click",()=>load());
-    box.replaceChildren(el("p","msg","تعذر تحميل المنحة الآن. تحقق من اتصالك."),retry);
+    box.replaceChildren(el("h1","detail-state-title","تعذر تحميل المنحة الآن"),el("p","msg","تحقق من اتصالك ثم حاول مرة أخرى."),retry);
     return;
   }
   if (seq !== detailLoadSeq) return;
   const s = sRes.data;
-  if(!s){ box.replaceChildren(el("p","msg","لم نجد هذه المنحة.")); return; }
+  if(!s){
+    const back=backLink("تصفح المنح المتاحة");
+    box.replaceChildren(el("h1","detail-state-title","لم نجد هذه المنحة"),el("p","msg","ربما تغيّر الرابط أو لم تعد المنحة منشورة. تقدر تبحث في المنح المتاحة من مصدرها الرسمي."),back); return;
+  }
   const cycles=[...(cRes.data||[])].sort((a,b)=>
     (parseDeadline(a.closes_at_effective||a.closes_on)?.getTime()||Infinity)-
     (parseDeadline(b.closes_at_effective||b.closes_on)?.getTime()||Infinity));
@@ -140,7 +173,87 @@ async function load(sessionArg){
   if(cycle) chips.append(el("span","chip","آخر موعد: "+dateFmt(cycle.closes_at_effective||cycle.closes_on)));
   chips.append(el("span","chip funding-chip",funding?funding.summary:"نوع التمويل غير معلن في البيانات المنظمة؛ راجع المصدر الرسمي"));
   hero.append(chips);
-
+  if (cycle && Number.isInteger(Number(cycle.id)) && Number(cycle.id) > 0) {
+    const cycleId = Number(cycle.id);
+    const followRow = el("div","row pipeline-tools detail-follow");
+    const followBtn = el("button","btn btn-gold","تابع هذه المنحة"); followBtn.type="button";
+    const followMsg = el("p","msg"); followMsg.setAttribute("role","status"); followMsg.setAttribute("aria-live","polite");
+    const guestKey = "radar-guest-pipeline:guest";
+    const readGuest = () => {
+      try {
+        const value = JSON.parse(localStorage.getItem(guestKey) || "[]");
+        if (!Array.isArray(value)) return [];
+        const seen = new Set();
+        return value.filter((entry) => {
+          const id = Number(entry?.cycle_id);
+          if (!Number.isInteger(id) || id <= 0 || seen.has(id)) return false;
+          seen.add(id); return true;
+        }).map((entry) => ({ cycle_id: Number(entry.cycle_id),
+          stage: ["interested","preparing","applied","result"].includes(entry.stage) ? entry.stage : "interested",
+          next_step: String(entry.next_step || "").slice(0,300),
+          saved_at: entry.saved_at || new Date(0).toISOString(),
+          updated_at: entry.updated_at || entry.saved_at || new Date(0).toISOString() })).slice(0,50);
+      } catch { return []; }
+    };
+    let saved = reqScope === "guest" && readGuest().some((entry) => entry.cycle_id === cycleId);
+    const paintFollow = () => {
+      followBtn.textContent = saved ? "✓ في قائمتي · إلغاء المتابعة" : "تابع هذه المنحة";
+      followBtn.setAttribute("aria-pressed", saved ? "true" : "false");
+      followBtn.title = saved ? "إلغاء متابعة هذه المنحة" : (reqScope === "guest" ? "حفظها على هذا الجهاز فقط بلا حساب" : "حفظها في قائمة حسابك");
+    };
+    paintFollow();
+    if (reqScope !== "guest" && sb) {
+      followBtn.disabled = true;
+      sb.from("pipeline").select("cycle_id").eq("user_id", reqScope).eq("cycle_id", cycleId).maybeSingle()
+        .then(({ data, error }) => {
+          if (seq !== detailLoadSeq || localScope !== reqScope) return;
+          if (!error) saved = Boolean(data);
+          followBtn.disabled = false; paintFollow();
+        })
+        .catch(() => { if (seq === detailLoadSeq && localScope === reqScope) { followBtn.disabled = false; paintFollow(); } });
+    }
+    followBtn.addEventListener("click", async () => {
+      if (!sessionVerified || localScope !== reqScope) { followMsg.textContent = "تعذر التحقق من جلستك؛ لم يتغير حفظ المنحة."; return; }
+      followBtn.disabled = true;
+      try {
+        if (reqScope === "guest") {
+          const entries = readGuest();
+          const now = new Date().toISOString();
+          let next;
+          if (saved) next = entries.filter((entry) => entry.cycle_id !== cycleId);
+          else {
+            if (entries.length >= 50) throw new Error("guest_pipeline_cap");
+            next = [{ cycle_id: cycleId, stage: "interested", next_step: "", saved_at: now, updated_at: now }, ...entries];
+          }
+          localStorage.setItem(guestKey, JSON.stringify(next));
+          saved = !saved;
+          followMsg.textContent = saved
+            ? "حُفظت في قائمتك على هذا الجهاز فقط. افتح «قائمتي» أو «التقويم» لمتابعة المواعيد والمستندات."
+            : "أُلغيت المتابعة وحُذفت المنحة من قائمة هذا الجهاز.";
+        } else if (saved) {
+          const { data: removed, error } = await sb.from("pipeline").delete()
+            .eq("user_id", reqScope).eq("cycle_id", cycleId).select("cycle_id");
+          if (error || removed?.length !== 1) throw error || new Error("pipeline delete unconfirmed");
+          saved = false; followMsg.textContent = "أُلغيت المتابعة.";
+        } else {
+          const { error } = await sb.rpc("add_pipeline_entry", { p_cycle_id: cycleId, p_stage: "interested" });
+          if (error) throw error;
+          saved = true; followMsg.textContent = "أُضيفت المنحة إلى قائمة حسابك.";
+        }
+      } catch (error) {
+        console.error(error);
+        followMsg.textContent = error?.message === "guest_pipeline_cap"
+          ? "وصلت لحد قائمة الزائر على هذا الجهاز (50 منحة). ألغِ متابعة منحة أو نزّل نسخة JSON من قائمتك قبل إضافة أخرى."
+          : saved ? "تعذر إلغاء المتابعة الآن. تحقق من اتصالك وحاول مرة أخرى."
+            : "تعذر الحفظ الآن. قد يكون التخزين محظورًا أو وصلت لحد الحساب أو انتهت الدورة.";
+      } finally {
+        if (followBtn.isConnected) { followBtn.disabled = false; paintFollow(); }
+      }
+    });
+    followRow.append(followBtn, followMsg);
+    hero.append(followRow);
+    if (reqScope === "guest") hero.append(el("p","fineprint guest-device-note","متابعة الزائر محفوظة على هذا الجهاز فقط، بلا حساب أو بريد؛ تغيير الجهاز أو مسح المتصفح يضيعها، وعلى جهاز مشترك قد يراها غيرك."));
+  }
 
   const trust = el("section","trust-receipt");
   trust.append(el("h2","","إيصال الثقة"));
@@ -148,7 +261,7 @@ async function load(sessionArg){
   const addTrust=(k,v)=>{dl.append(el("dt","",k),el("dd","",v||"غير متاح في البيانات المنشورة"));};
   addTrust("حالة الدورة",cycle?(cycle.status==="confirmed"?"مؤكدة من المصدر الرسمي":"متوقعة — لم تُعلن رسميًا بعد"):"لا توجد دورة منشورة");
   addTrust("آخر موعد",cycle?dateFmt(cycle.closes_at_effective||cycle.closes_on):"غير معلن");
-  addTrust("آخر تحقق",cycle?.last_verified?dateFmt(cycle.last_verified):"غير معلن");
+  addTrust("آخر تحديث للدفعة",cycle?.last_verified?dateFmt(cycle.last_verified):"غير معلن");
   let officialOk=false;try{officialOk=new URL(s.official_url).protocol==="https:";}catch{}
   addTrust("المصدر الرسمي",officialOk?"متاح في أسفل الصفحة":"غير متاح كرابط آمن في البيانات المنشورة");
   addTrust("ما الذي تغير؟","سجل التغييرات غير متاح بعد؛ لا نعرض تغييرًا غير موثق.");
@@ -156,7 +269,7 @@ async function load(sessionArg){
   const missing=[];
   if(!s.country)missing.push("الدولة"); if(!s.level)missing.push("الدرجة"); if(!s.fields)missing.push("المجالات");
   if(!funding||funding.typeLabel.includes("غير معلن"))missing.push("نوع التمويل المنظم"); if(funding&&funding.unknown.length)missing.push(`تفاصيل تغطية: ${funding.unknown.join("، ")}`); if(!cycle)missing.push("الدورة والموعد");
-  if(cycle&&!cycle.last_verified)missing.push("تاريخ آخر تحقق"); if(!officialOk)missing.push("رابط المصدر الرسمي");
+  if(cycle&&!cycle.last_verified)missing.push("تاريخ آخر تحديث للدفعة"); if(!officialOk)missing.push("رابط المصدر الرسمي");
   if(!tags.length)missing.push("قائمة مستندات منظمة");
   const fundingCard=el("section","card funding-details");
   fundingCard.append(el("h2","","التمويل بالعربية"));
@@ -207,13 +320,36 @@ async function load(sessionArg){
       paint();
       const escTag = window.CSS && typeof CSS.escape === "function" ? CSS.escape(tag) : String(tag).replace(/["\\]/g,"\\$&");
       for (const node of document.querySelectorAll(`[data-timeline-tag="${escTag}"]`)) {
+        const isLate = node.dataset.late === "true";
         node.classList.toggle("done",check.checked);
+        // A document done at load has no "late" class; restore it on uncheck
+        // from dataset.late so dot/step/status agree again.
+        node.classList.toggle("late", isLate && !check.checked);
         const st=node.querySelector(".timeline-step-status");
-        if(st) st.textContent=check.checked?"✓ جاهز":(node.classList.contains("late")?"فات موعد بدئه المقترح":"قادم");
-        if(node.dataset.baseText) node.textContent = node.dataset.baseText + (check.checked ? " ✓ جاهز" : node.dataset.late==="true" ? " · فات موعد بدئه المقترح" : "");
+        const lateText=node.dataset.closed==="true"?"موعد الإغلاق فات":"التاريخ المقترح فات — ابدأ الآن";
+        if(st) st.textContent=check.checked?"✓ جاهز":(isLate?lateText:"قادم");
+        const listStatus=node.querySelector(".timeline-list-status");
+        if(listStatus) listStatus.textContent=check.checked?" · ✓ جاهز":(isLate?` · ${lateText}`:"");
+        const summary=document.querySelector(".tl-now-summary");
+        if(summary && summary.dataset.closed!=="true"){
+          const lateCount=document.querySelectorAll(".timeline-step.late:not(.done)").length;
+          summary.textContent=lateCount
+            ? `أنت هنا · فات تاريخ البدء المقترح لعدد ${lateCount} من المستندات، وده مش معناه إن الفرصة راحت. ابدأ الآن قبل الإغلاق يوم ${summary.dataset.deadlineLabel}.`
+            : `أنت هنا · لسه قدامك وقت تبدأ التجهيز قبل الإغلاق يوم ${summary.dataset.deadlineLabel}.`;
+        }
+        if(node.classList.contains("timeline-dot") && node.getAttribute("aria-label")){
+          const parts=node.getAttribute("aria-label").split(" · ");
+          parts[parts.length-1]=check.checked?"جاهز":(isLate?lateText:"قادم");
+          node.setAttribute("aria-label",parts.join(" · "));
+        }
       }
     });
-    const text = el("span","", guide ? `${guide.name} · ${req.name}` : req.name);
+    const text = el("span","", guide?.name || req.name);
+    if (guide && req.name && req.name !== guide.name) {
+      const english = el("span","doc-en",req.name);
+      english.dir = "ltr";
+      text.append(english);
+    }
     const dueDate = cycle ? parseDeadline(cycle.closes_at_effective||cycle.closes_on) : null;
     const due = dueDate ? new Date(dueDate.getTime() - Number(req.lead_days||0)*864e5) : null;
     text.append(el("small","",`ابدأ قبل الموعد بـ${req.lead_days||0} يوم${due?` · تاريخ مقترح: ${dateFmt(due)}`:""}`));
@@ -237,7 +373,7 @@ async function load(sessionArg){
 
   const foot = el("section","card");
   foot.append(el("h2","","المصدر الرسمي"));
-  foot.append(el("p","muted", cycle?.last_verified ? `آخر تحقق من المصدر: ${dateFmt(cycle.last_verified)}` : "تحقق دائمًا من المصدر الرسمي قبل التقديم."));
+  foot.append(el("p","muted", cycle?.last_verified ? `آخر تحديث لبيانات هذه الدفعة: ${dateFmt(cycle.last_verified)} — تحقق من المصدر الرسمي قبل التقديم` : "تحقق دائمًا من المصدر الرسمي قبل التقديم."));
   if(s.official_url){
     try{ const u=new URL(s.official_url);
       if(u.protocol==="https:"){
@@ -262,6 +398,18 @@ async function load(sessionArg){
     timeline = el("section","card");
     timeline.append(el("h2","","الخط الزمني للتجهيز"));
     timeline.append(el("p","muted","كل علامة هي اليوم المقترح لبدء تجهيز مستند، والنهاية هي موعد الإغلاق."));
+    const deadlinePassed = deadline < now;
+    const lateStarts = starts.filter((st) => st.at < now && !docDone(st.tag));
+    const summaryText = deadlinePassed
+      ? `أنت هنا · موعد الإغلاق فات يوم ${dateFmt(deadline)}. التواريخ المقترحة للبدء لا تعني أن التقديم متاح الآن؛ راجع المصدر الرسمي لأي دورة جديدة.`
+      : lateStarts.length
+        ? `أنت هنا · فات تاريخ البدء المقترح لعدد ${lateStarts.length} من المستندات، وده مش معناه إن الفرصة راحت. ابدأ الآن قبل الإغلاق يوم ${dateFmt(deadline)}.`
+        : `أنت هنا · لسه قدامك وقت تبدأ التجهيز قبل الإغلاق يوم ${dateFmt(deadline)}.`;
+    const summaryEl = el("p",`tl-now-summary${deadlinePassed ? " is-closed" : ""}`,summaryText);
+    summaryEl.dataset.closed = deadlinePassed ? "true" : "false";
+    summaryEl.dataset.deadlineLabel = dateFmt(deadline);
+    timeline.append(summaryEl);
+    const lateStatus = deadlinePassed ? "موعد الإغلاق فات" : "التاريخ المقترح فات — ابدأ الآن";
     const track = el("div","timeline");
     const fill = el("i","timeline-fill");
     fill.style.width = Math.min(100, Math.max(0,(now-from)/span*100)) + "%";
@@ -271,9 +419,11 @@ async function load(sessionArg){
     track.append(today);
     for (const st of starts) {
       const dot = el("span","timeline-dot" + (docDone(st.tag) ? " done" : st.at < now ? " late" : ""));
-      dot.dataset.timelineTag = st.tag; dot.dataset.late = st.at < now ? "true" : "false";
+      dot.dataset.timelineTag = st.tag; dot.dataset.late = st.at < now ? "true" : "false"; dot.dataset.closed = deadlinePassed ? "true" : "false";
       dot.style.insetInlineStart = Math.min(100,Math.max(0,(st.at-from)/span*100)) + "%";
       dot.title = `${st.name} · ابدأ ${dateFmt(st.at)}`;
+      dot.setAttribute("role","img");
+      dot.setAttribute("aria-label", `${st.name} · ابدأ التجهيز ${dateFmt(st.at)} · ${docDone(st.tag) ? "جاهز" : st.at < now ? lateStatus : "قادم"}`);
       track.append(dot);
     }
     const desktop = el("div","timeline-desktop");
@@ -283,9 +433,16 @@ async function load(sessionArg){
     desktop.append(legend);
     const list = el("ul","timeline-list");
     for (const st of starts) {
-      const li = el("li","",`${st.name} — ابدأ ${dateFmt(st.at)}${docDone(st.tag) ? " ✓ جاهز" : st.at < now ? " · فات موعد بدئه المقترح" : ""}`);
-      li.dataset.timelineTag = st.tag; li.dataset.late = st.at < now ? "true" : "false";
-      li.dataset.baseText = `${st.name} — ابدأ ${dateFmt(st.at)}`;
+      const li = el("li","");
+      li.append(el("strong","",st.name));
+      if (st.english && st.english !== st.name) {
+        const english = el("span","doc-en",st.english);
+        english.dir = "ltr";
+        li.append(english);
+      }
+      li.append(document.createTextNode(`ابدأ ${dateFmt(st.at)}`));
+      li.append(el("span","timeline-list-status",docDone(st.tag) ? " · ✓ جاهز" : st.at < now ? ` · ${lateStatus}` : ""));
+      li.dataset.timelineTag = st.tag; li.dataset.late = st.at < now ? "true" : "false"; li.dataset.closed = deadlinePassed ? "true" : "false";
       list.append(li);
     }
     desktop.append(list);
@@ -295,15 +452,25 @@ async function load(sessionArg){
     const steps = [
       { at: now, kind: "today", title: "اليوم", detail: dateFmt(now), status: "أنت هنا" },
       ...starts.map((st) => ({ at: st.at, kind: "doc", tag: st.tag,
-        title: `${st.name} · ${st.english}`,
+        title: st.name, english: st.english,
         detail: `ابدأ التجهيز: ${dateFmt(st.at)}`,
-        status: docDone(st.tag) ? "✓ جاهز" : st.at < now ? "فات موعد بدئه المقترح" : "قادم" })),
+        status: docDone(st.tag) ? "✓ جاهز" : st.at < now ? lateStatus : "قادم" })),
       { at: deadline, kind: "closing", title: "إغلاق التقديم", detail: dateFmt(deadline), status: "الموعد النهائي" },
     ].sort((a,b)=>a.at-b.at);
     for (const step of steps) {
       const li = el("li",`timeline-step ${step.kind}` + (step.tag && docDone(step.tag) ? " done" : step.tag && step.at < now ? " late" : ""));
-      if (step.tag) li.dataset.timelineTag = step.tag;
-      li.append(el("span","timeline-step-dot"), el("strong","",step.title),
+      if (step.tag) {
+        li.dataset.timelineTag = step.tag;
+        li.dataset.late = step.at < now ? "true" : "false";
+        li.dataset.closed = deadlinePassed ? "true" : "false";
+      }
+      const title = el("strong","",step.title);
+      if (step.english && step.english !== step.title) {
+        const english = el("span","doc-en",step.english);
+        english.dir = "ltr";
+        title.append(english);
+      }
+      li.append(el("span","timeline-step-dot"), title,
         el("span","timeline-step-date",step.detail), el("span","timeline-step-status",step.status));
       vertical.append(li);
     }
@@ -324,11 +491,21 @@ async function load(sessionArg){
   const noteRow = el("div","row");
   const noteSave = el("button","btn btn-gold","حفظ الملاحظات"); noteSave.type = "button";
   const noteMsg = el("p","msg"); noteMsg.setAttribute("role","status");
+  let noteAccountFetchFailed = false;
+  let noteAccountFetchPending = reqScope !== "guest";
+  if (noteAccountFetchPending) noteSave.disabled = true;
+  const settleNoteFetch = () => { noteAccountFetchPending = false; if (noteSave.isConnected) noteSave.disabled = false; };
   if (reqScope !== "guest") {
     sb.from("scholarship_notes").select("note").eq("user_id", reqScope).eq("scholarship_id", s.id).maybeSingle()
       .then(({ data, error }) => {
         if (seq !== detailLoadSeq || localScope !== reqScope) return;
-        if (error || data?.note == null) return;
+        settleNoteFetch();
+        if (error) {
+          noteAccountFetchFailed = true;
+          noteMsg.textContent = "تعذر جلب ملاحظتك من الحساب الآن؛ المعروض نسخة هذا الجهاز فقط";
+          return;
+        }
+        if (data?.note == null) return;
         if (noteUserEdited || noteArea.value !== initialNoteValue) {
           noteMsg.textContent = "وصلت ملاحظة محفوظة من حسابك؛ لم نستبدل ما كتبته الآن.";
           return;
@@ -336,7 +513,12 @@ async function load(sessionArg){
         noteArea.value = data.note; allNotes[s.id] = data.note;
         try{localStorage.setItem(`radar-notes:${reqScope}`,JSON.stringify(allNotes));}catch{}
       })
-      .catch(()=>{});
+      .catch(()=>{
+        if (seq !== detailLoadSeq || localScope !== reqScope) return;
+        settleNoteFetch();
+        noteAccountFetchFailed = true;
+        noteMsg.textContent = "تعذر جلب ملاحظتك من الحساب الآن؛ المعروض نسخة هذا الجهاز فقط";
+      });
   }
   noteSave.addEventListener("click",async ()=>{
     if(!sessionVerified || localScope!==reqScope){noteMsg.textContent="تعذر التحقق من جلستك؛ لم تُحفظ الملاحظة.";return;}
@@ -344,7 +526,12 @@ async function load(sessionArg){
     allNotes[s.id] = valueAtSave;
     try { localStorage.setItem(`radar-notes:${reqScope}`, JSON.stringify(allNotes)); noteMsg.textContent = "حُفظت ملاحظاتك على هذا الجهاز."; }
     catch { noteMsg.textContent = "تعذر الحفظ على هذا الجهاز."; }
-    if (sb && reqScope !== "guest") {
+    if (sb && reqScope !== "guest" && noteAccountFetchPending) {
+      noteMsg.textContent = "حُفظت على هذا الجهاز؛ ما زلنا نجلب ملاحظة حسابك، فلم نزامن بعد حتى لا نكتب فوقها. انتظر لحظة ثم احفظ مرة أخرى.";
+    } else if (sb && reqScope !== "guest" && noteAccountFetchFailed) {
+      // Never overwrite an account note we could not read first.
+      noteMsg.textContent = "حُفظت على هذا الجهاز فقط؛ لم نكتب فوق ملاحظة حسابك لأن جلبها تعذر. حدّث الصفحة وحاول مرة أخرى للمزامنة.";
+    } else if (sb && reqScope !== "guest") {
       noteSave.disabled = true;
       try {
         const { error } = await sb.from("scholarship_notes").upsert({ user_id: reqScope, scholarship_id: s.id, note: valueAtSave }, { onConflict: "user_id,scholarship_id" });
@@ -366,6 +553,7 @@ async function load(sessionArg){
     exportCard.append(el("h2","","مواعيدك في تقويمك"));
     exportCard.append(el("p","muted","نزّل ملفًا فيه موعد إغلاق هذه المنحة وأيام بدء تجهيز كل مستند، وأضفه إلى تقويم هاتفك أو حاسوبك."));
     const btn = el("button","btn btn-gold","أضف المواعيد إلى تقويمك"); btn.type = "button";
+    const icsMsg = el("p","msg"); icsMsg.setAttribute("role","status");
     btn.addEventListener("click",()=>{
       const parseDay=(value)=>{
         const text=String(value).trim();
@@ -409,8 +597,9 @@ async function load(sessionArg){
       a.download = `scholarship-${s.id}-dates.ics`;
       document.body.append(a); a.click(); a.remove();
       setTimeout(()=>URL.revokeObjectURL(a.href), 4000);
+      icsMsg.textContent = "تم تجهيز ملف المواعيد (.ics) وتنزيله؛ افتحه لإضافته إلى تقويمك.";
     });
-    exportCard.append(btn);
+    exportCard.append(btn, icsMsg);
   }
 
   paint();

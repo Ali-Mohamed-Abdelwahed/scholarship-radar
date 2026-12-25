@@ -26,6 +26,7 @@
 <script src="config.js"></script>
 </head>
 <body data-page="contact">
+<a class="skip" href="#main">تخطَّ إلى المحتوى</a>
 <header class="mini-header">
 <a class="brand" href="index.html"><span class="brand-mark" aria-hidden="true"><i></i></span><span>رادار المنح<small>Scholarship Radar</small></span></a>
 <nav aria-label="التنقل الرئيسي">
@@ -35,18 +36,19 @@
 <a data-nav="overview" href="overview.html">رؤية عامة</a>
 <a data-nav="calendar" href="calendar.html">التقويم</a>
 <a data-nav="compare" href="compare.html">المقارنة</a>
-<a data-nav="account" href="account.html">حسابي</a>
+<a data-nav="profile" href="account.html#profile">ملفي</a>
+    <a data-nav="account" href="account.html">حسابي</a>
 <a data-nav="terms" href="terms.html">الشروط</a>
-<a data-nav="privacy" href="contact.html">الخصوصية</a>
+<a data-nav="privacy" href="privacy.html">الخصوصية</a>
 </nav>
 <div id="authBox" class="auth-chip"></div>
 </header>
-<main class="legal">
-<p class="beta-badge">نسخة Alpha 1.0 — تسري عند نشرها وإتاحة الدعوات</p>
+<main id="main" class="legal" tabindex="-1">
+<p class="beta-badge">نسخة Alpha 1.1 — نص مؤقت مطابق للتشغيل الحالي، ويراجع مختص قبل دعوات أوسع</p>
 <h1>التواصل والحذف والاحتفاظ</h1>
 <p><strong>المسؤول:</strong> رادار المنح (Scholarship Radar)، مشروع فردي تجريبي.</p>
 <p><strong>بريد الدعم وحقوق البيانات:</strong> <a href="mailto:alimohamedga7ed@gmail.com">alimohamedga7ed@gmail.com</a></p>
-<p><strong>النسخة:</strong> 1.0-alpha، تسري من تاريخ نشرها على الموقع وإتاحة حسابات Alpha بالدعوات.</p>
+<p><strong>النسخة:</strong> 1.1-alpha، تسري من تاريخ نشرها على الموقع. لا تُفتح دعوات أوسع قبل بوابات الأمان ومراجعة مختص.</p>
 <h2>طلبات الحقوق</h2>
 <p>أرسل من بريد حسابك إلى <a href="mailto:alimohamedga7ed@gmail.com">alimohamedga7ed@gmail.com</a>: وصول/نسخة، تصحيح، حذف، اعتراض، سحب موافقة، أو بلاغ خرق. لا ترسل كلمة سر أو مستند هوية إلا إن طلبنا تحققًا متناسبًا وشرحنا سببه. نؤكد الاستلام خلال 3 أيام عمل وننفذ خلال 15 يوم عمل، وبحد أقصى 30 يومًا، بعد التحقق.</p>
 <h2>حذف الحساب</h2>
@@ -54,20 +56,21 @@
 <h2>جدول الاحتفاظ</h2>
 <div style="overflow-x:auto"><table style="border-collapse:collapse;min-width:560px">
 <tr><th>الفئة</th><th>المدة</th><th>بعدها</th></tr>
-<tr><td>حساب وملف وقائمة وملاحظات وعلامات ومقارنة</td><td>حتى إلغاء الحساب لأي سبب أو 30 يومًا دون استخدام الحساب، أيهما أولًا</td><td>حذف أو تجهيل</td></tr>
+<tr><td>حساب وملف وقائمة وملاحظات وعلامات ومقارنة</td><td>حتى إلغاء الحساب، أو 30 يومًا دون استخدام ثم دفعات حذف مجدولة بعد تجربة ومراجعة وإشعار معقول حيثما أمكن؛ ليست تلقائية حاليًا وقد تتأخر عن اليوم الثلاثين</td><td>حذف أو تجهيل</td></tr>
 <tr><td>كود دعوة مستخدم وسجل موافقة وحقوق</td><td>مدة الحساب، ثم أقل قدر لازم لمنع إعادة الاستخدام أو إثبات تنفيذ الطلب</td><td>حذف أو تجهيل</td></tr>
 <tr><td>بلاغ تصحيح</td><td>حتى الإغلاق، ثم صورة مجهولة عند الحاجة لتوثيق التصحيح</td><td>حذف</td></tr>
 <tr><td>سجل حادث أمني</td><td>مدة لازمة للتحقيق والامتثال</td><td>حذف أو تجهيل</td></tr>
-<tr><td>نسخ احتياطية مشفرة</td><td>7 يومية و4 أسبوعية و3 شهرية</td><td>حذف بانتهاء الدورة</td></tr>
-<tr><td>سجلات مزودين</td><td>مدد Supabase وMailjet وGitHub المعلنة، مع تقليل ما نتحكم فيه</td><td>بحسب المزود</td></tr>
+<tr><td>نسخ احتياطية مشفرة</td><td>فترة محدودة بحسب دورة النسخ الفعلية؛ لا جدول أعداد معلن غير مثبت</td><td>حذف بانتهاء الدورة</td></tr>
+<tr><td>سجلات مزودين</td><td>مدد مزودي الاستضافة والمصادقة وبريد المصادقة المعلنة، مع تقليل ما نتحكم فيه</td><td>بحسب المزود</td></tr>
 <tr><td>بيانات جهاز فقط</td><td>حتى مسح المتصفح أو بيانات الموقع</td><td>بيد المستخدم</td></tr>
 </table></div>
-<p>إن كنت ستترك الحساب أكثر من 30 يومًا وتريد الاحتفاظ ببياناتك، صدّر نسخة من داخل الحساب قبل ذلك إن توفر التصدير، أو راسلنا من بريد حسابك.</p>
+<p>إن كنت ستترك الحساب أكثر من 30 يومًا وتريد الاحتفاظ ببياناتك، صدّر نسخة من داخل الحساب قبل ذلك إن توفر التصدير، أو راسلنا من بريد حسابك. حذف الخمول ليس تلقائيًا حاليًا ولا يتم قبل فترة تجربة ومراجعة وإشعار معقول حيثما أمكن. بيانات الزائر على الجهاز فقط ويمكن تصدير قائمته أو مسحها من داخل الموقع؛ عند إنشاء حساب أو تسجيل الدخول نسألك صراحة قبل نقل متابعات الزائر إلى حسابك؛ لا نقل ولا مسح صامتًا، وما تعذر نقله يبقى محليًا مع توضيح السبب. قائمة الانتظار بالبريد غير مفعلة ولا نجمع بريدًا لها. رسائل رأي التجربة لغرض التحسين فقط، باحتفاظ مقترح 180 يومًا أو حتى طلب الحذف أيهما أول؛ لا ترسل كلمة سر أو مستند هوية أو بيانات حساسة أو مستندات تقديم. لا نستخدم حاليًا تحليلات خارجية أو إعلانات أو تسجيل جلسات أو تتبعًا.</p>
 <p>انظر أيضًا <a href="privacy.html">سياسة الخصوصية</a> و<a href="terms.html">شروط الاستخدام</a>.</p>
 <p><a href="index.html">العودة إلى رادار المنح</a></p>
 </main>
-<footer class="site-footer"><span class="brand-mark small" aria-hidden="true"><i></i></span><p>رادار المنح · نسخة تجريبية محدودة · تحقق دائمًا من المصدر الرسمي قبل التقديم.</p><nav class="footer-info" aria-label="روابط معلومات"><a href="index.html#how">كيف يعمل؟</a><a href="overview.html">رؤية عامة</a><a href="terms.html">الشروط</a><a href="contact.html">الخصوصية</a></nav></footer>
-<nav class="bottom-nav" aria-label="تنقل سريع"><a data-nav="home" href="index.html">الرئيسية</a><a data-nav="scholarships" href="scholarships.html">المنح</a><a data-nav="pipeline" href="pipeline.html">قائمتي</a><a data-nav="calendar" href="calendar.html">التقويم</a><a data-nav="compare" href="compare.html">المقارنة</a></nav>
+<footer class="site-footer"><span class="brand-mark small" aria-hidden="true"><i></i></span><p>رادار المنح · نسخة تجريبية محدودة · تحقق دائمًا من المصدر الرسمي قبل التقديم.</p><nav class="footer-info" aria-label="روابط معلومات"><a href="index.html#how">كيف يعمل؟</a><a href="overview.html">رؤية عامة</a><a href="terms.html">الشروط</a><a href="privacy.html">الخصوصية</a></nav></footer>
+<nav class="bottom-nav" aria-label="تنقل سريع">
+  <a data-nav="scholarships" href="scholarships.html">المنح</a><a data-nav="profile" href="account.html#profile">ملفي</a><a data-nav="pipeline" href="pipeline.html">قائمتي</a><a data-nav="calendar" href="calendar.html">التقويم</a><a data-nav="compare" href="compare.html">المقارنة</a></nav>
 <script src="shell.js"></script>
 </body>
 </html>

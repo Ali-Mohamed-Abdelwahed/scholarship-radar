@@ -37,6 +37,7 @@
     <a data-nav="overview" href="overview.html">رؤية عامة</a>
     <a data-nav="calendar" href="calendar.html">التقويم</a>
     <a data-nav="compare" href="compare.html">المقارنة</a>
+    <a data-nav="profile" href="account.html#profile">ملفي</a>
     <a data-nav="account" href="account.html">حسابي</a>
     <a data-nav="terms" href="terms.html">الشروط</a>
     <a data-nav="privacy" href="privacy.html">الخصوصية</a>
@@ -53,8 +54,9 @@
       <div class="form-grid">
         <label for="profileLevel">المستوى المستهدف
           <select id="profileLevel" name="target_level">
-            <option value="">اختر المستوى</option><option value="master">ماجستير</option><option value="phd">دكتوراه</option><option value="other">أخرى</option>
+            <option value="">اختر المستوى</option><option value="bachelor">بكالوريوس</option><option value="master">ماجستير</option><option value="phd">دكتوراه</option><option value="other">أخرى</option>
           </select>
+          <small>«أخرى» للدبلومة أو الزمالة أو الدراسة الحرة؛ عندها لا نضيف نقاط مستوى للتوافق.</small>
         </label>
         <label for="profileField">التخصص أو المجال
           <input id="profileField" name="specialization" type="text" maxlength="120" autocomplete="off" placeholder="مثال: علوم الأغذية">
@@ -81,7 +83,7 @@
         <button type="submit" class="btn btn-gold">حفظ الملف وحساب التوافق</button>
         <button type="button" id="clearProfile" class="btn btn-ghost">مسح بيانات الجهاز</button>
       </div>
-      <p id="profileMsg" class="msg" role="status" aria-live="polite"></p>
+      <p id="profileMsg" class="msg" role="status" aria-live="polite"></p><p class="profile-fit-action"><a id="profileFitCta" class="btn btn-gold hidden" href="scholarships.html?view=fit">شوف المنح المناسبة ليك</a></p>
     </form>
   </section>
 
@@ -151,7 +153,7 @@
 </main>
 <footer><span class="brand-mark small" aria-hidden="true"><i></i></span><p>رادار المنح · نسخة تجريبية محدودة · تحقق دائمًا من المصدر الرسمي قبل التقديم.</p><nav class="footer-info" aria-label="روابط معلومات"><a href="index.html#about">من نحن</a><a href="index.html#how">كيف يعمل؟</a><a href="overview.html">رؤية عامة</a><a href="terms.html">الشروط</a><a href="privacy.html">الخصوصية</a></nav></footer>
 <nav class="bottom-nav" aria-label="تنقل سريع">
-  <a data-nav="home" href="index.html">الرئيسية</a><a data-nav="scholarships" href="scholarships.html">المنح</a><a data-nav="pipeline" href="pipeline.html">قائمتي</a><a data-nav="calendar" href="calendar.html">التقويم</a><a data-nav="compare" href="compare.html">المقارنة</a></nav>
+  <a data-nav="scholarships" href="scholarships.html">المنح</a><a data-nav="profile" href="account.html#profile">ملفي</a><a data-nav="pipeline" href="pipeline.html">قائمتي</a><a data-nav="calendar" href="calendar.html">التقويم</a><a data-nav="compare" href="compare.html">المقارنة</a></nav>
 <script src="guides.js"></script>
 <script src="shell.js"></script>
 <script src="radar-core.js"></script>

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="description" content="رادار المنح: تنظيم المنح الموثقة بالمصدر الرسمي ومتابعة خطوات التقديم للطلاب في مصر. نسخة تجريبية محدودة.">
+<meta name="description" content="رادار المنح: تنظيم المنح مع رابط المصدر الرسمي وتاريخ تحديث البيانات ومتابعة خطوات التقديم للطلاب في مصر. نسخة تجريبية محدودة.">
 <meta name="theme-color" content="#102C27">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' https://fonts.googleapis.com 'unsafe-inline'; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self' https://ztyrzvubfzlkkuajcmwe.supabase.co wss://ztyrzvubfzlkkuajcmwe.supabase.co; object-src 'none'; base-uri 'self'; form-action 'self'">
 <title>رادار المنح | اعرف المنحة وتابع خطواتك</title>
@@ -12,11 +12,11 @@
 <meta property="og:locale" content="ar_EG">
 <meta property="og:site_name" content="رادار المنح">
 <meta property="og:title" content="رادار المنح | اعرف المنحة وتابع خطواتك">
-<meta property="og:description" content="رادار المنح: تنظيم المنح الموثقة بالمصدر الرسمي ومتابعة خطوات التقديم للطلاب في مصر. نسخة تجريبية محدودة.">
+<meta property="og:description" content="رادار المنح: تنظيم المنح مع رابط المصدر الرسمي وتاريخ تحديث البيانات ومتابعة خطوات التقديم للطلاب في مصر. نسخة تجريبية محدودة.">
 <meta property="og:url" content="https://ali-mohamed-abdelwahed.github.io/scholarship-radar/">
 <meta name="twitter:card" content="summary">
 <meta name="twitter:title" content="رادار المنح | اعرف المنحة وتابع خطواتك">
-<meta name="twitter:description" content="رادار المنح: تنظيم المنح الموثقة بالمصدر الرسمي ومتابعة خطوات التقديم للطلاب في مصر. نسخة تجريبية محدودة.">
+<meta name="twitter:description" content="رادار المنح: تنظيم المنح مع رابط المصدر الرسمي وتاريخ تحديث البيانات ومتابعة خطوات التقديم للطلاب في مصر. نسخة تجريبية محدودة.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='28' fill='%23102C27'/%3E%3Ccircle cx='32' cy='32' r='20' fill='none' stroke='%23DCE8E1' stroke-width='3'/%3E%3Ccircle cx='32' cy='32' r='11' fill='none' stroke='%23C5A46D' stroke-width='3'/%3E%3Ccircle cx='42' cy='22' r='4' fill='%23C5A46D'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -39,6 +39,7 @@
     <a data-nav="overview" href="overview.html">رؤية عامة</a>
     <a data-nav="calendar" href="calendar.html">التقويم</a>
     <a data-nav="compare" href="compare.html">المقارنة</a>
+    <a data-nav="profile" href="account.html#profile">ملفي</a>
     <a data-nav="account" href="account.html">حسابي</a>
     <a data-nav="terms" href="terms.html">الشروط</a>
     <a data-nav="privacy" href="privacy.html">الخصوصية</a>
@@ -47,29 +48,22 @@
 </header>
 
 <main id="main" tabindex="-1">
+<noscript><section class="noscript-note" aria-label="JavaScript متعطل"><strong>الصفحة دي بتحتاج JavaScript عشان تعرض المنح ومواعيدها.</strong><p>فعّل JavaScript من إعدادات المتصفح أو افتح الموقع من متصفح تاني. مفيش بيانات مخفية عنك؛ كل منحة مصدرها الرسمي مذكور في صفحتها عند التحميل.</p></section></noscript>
   <section class="hero" id="top">
     <div class="hero-copy">
-      <p class="badge"><span class="pulse" aria-hidden="true"></span> نسخة تجريبية محدودة · حتى 50 مستخدمًا</p>
+      <p class="badge"><span class="pulse" aria-hidden="true"></span> نسخة تجريبية · 50 مقعدًا فقط</p>
       <h1>الوضوح هو <em>ميزتك</em>.<br>منحتك، مصدرها، وخطوتك التالية.</h1>
-      <p class="lead">ابدأ بملفك الدراسي لترى توافقك الأولي، ثم قارن منحًا موثقة بالمصدر الرسمي وتاريخ آخر تحقق وتابع خطوتك التالية بلا لخبطة.</p>
-      <form class="hero-search" id="heroSearch" role="search">
-        <label class="sr-only" for="searchInput">ابحث عن منحة</label>
-        <input id="searchInput" type="search" placeholder="ابحث: زراعة، ألمانيا" autocomplete="off">
+      <p class="lead">خصص ملفك مرة، وخلي الرادار يرتب لك المنح المناسبة أوليًا من مصدرها الرسمي وتاريخ آخر تحديث للدفعة وموعدها المؤكد أو المتوقع.</p>
+      <div class="hero-cta hero-paths" aria-label="ابدأ من هنا">
+        <a class="btn btn-gold" id="heroAuthCta" href="account.html#profile">خصص ملفك الدراسي</a>
+        <a class="btn btn-ghost" href="scholarships.html?view=all">استكشف كل المنح</a>
+      </div>
+      <form class="hero-search hero-search-secondary" id="heroSearch" role="search">
+        <label class="sr-only" for="searchInput">ابحث مباشرة عن منحة</label>
+        <input id="searchInput" type="search" placeholder="أو ابحث مباشرة: زراعة، ألمانيا" autocomplete="off">
         <button class="btn btn-gold" type="submit">ابحث</button>
       </form>
-      <div class="chips" aria-label="فلاتر سريعة">
-        <button type="button" class="chip is-active" data-filter="">الكل</button>
-        <button type="button" class="chip" data-filter="__master">ماجستير</button>
-        <button type="button" class="chip" data-filter="__phd">دكتوراه</button>
-        <button type="button" class="chip" data-filter="__full">تمويل كامل</button>
-        <button type="button" class="chip" data-filter="__confirmed">موعد مؤكد</button>
-      </div>
-      <div class="hero-cta">
-        <a class="btn btn-gold" id="heroAuthCta" href="account.html#profile">أكمل ملفك لترى توافقك</a>
-        <a class="btn btn-ghost" href="scholarships.html">استكشف المنح</a>
-      </div>
-      <p class="fineprint">تقدر تكمل ملفك كزائر على جهازك. إنشاء الحساب في Alpha بالدعوة فقط، وقائمة الانتظار بالبريد لم تُفعّل بعد.</p>
-      <p class="fineprint">تحقق دائمًا من المصدر الرسمي؛ المعلومات لا تضمن القبول.</p>
+      <p class="fineprint">تقدر تخصص ملفك كزائر على جهازك؛ الحساب في Alpha بالدعوة. تحقق دائمًا من المصدر الرسمي، والتوافق الأولي لا يضمن القبول.</p>
     </div>
     <div class="radar" aria-hidden="true">
       <div class="radar-rings"></div>
@@ -83,9 +77,9 @@
 
 
   <section class="nearest card" aria-labelledby="nearest-title"><div class="section-head"><div><p class="eyebrow">على الرادار</p><h2 id="nearest-title">أقرب 3 مواعيد</h2></div><a class="btn btn-ghost" href="scholarships.html">كل المنح</a></div><p class="section-note">المؤكد والمتوقع موسومان بوضوح؛ المتوقع لم يُعلن رسميًا بعد.</p><div id="nearestDeadlines" class="nearest-grid" aria-live="polite"><p class="msg">جارٍ تحميل أقرب المواعيد…</p></div></section>
-  <section class="trust-strip" aria-label="كيف نتحقق">
+  <section class="trust-strip" aria-label="مؤشرات الثقة وتحديث البيانات">
     <div><strong>مصدر رسمي</strong><span>رابط الجهة المانحة عند توفره في البطاقة</span></div>
-    <div><strong>تاريخ آخر تحقق عند نشره</strong><span>ظاهر بجانب الموعد عند توفره</span></div>
+    <div><strong>تاريخ آخر تحديث للبيانات عند نشره</strong><span>تحديث دفعة ظاهر بجانب الموعد عند توفره؛ تحقق من المصدر الرسمي قبل التقديم</span></div>
     <div><strong>مؤكد أم متوقع؟</strong><span>نفرّق بينهما بوضوح، بلا تجميل</span></div>
     <div><strong>بلا وعود</strong><span>لا نعد بالقبول ولا نطلب دفعًا في التجربة</span></div>
   </section>
@@ -100,23 +94,15 @@
     </ol>
   </section>
 
-  <section class="profile-cta card" aria-label="ملفك الدراسي">
-    <div><h2>أكمل ملفك لترى توافقك</h2><p>المستوى المستهدف والتخصص ومعلومتان إضافيتان على الأقل. التوافق مؤشر تنظيمي أولي، وليس احتمال قبول.</p></div>
-    <a class="btn btn-gold" href="account.html#profile">أكمل ملفك</a>
-  </section>
 
   <section id="about" class="about-radar card" aria-labelledby="about-title">
     <p class="eyebrow">من نحن</p>
-    <h2 id="about-title">أداة تنظيم وتنبيه، لا وعد قبول</h2>
-    <p>رادار المنح يساعد الطالب في مصر يلاقي المنحة من مصدرها الرسمي، يفهم المؤكد من المتوقع، يقارن التمويل والمستندات، ويتابع خطوته التالية في مكان واحد.</p>
-    <p>لسنا جهة مانحة ولا مكتب تقديم، ولا نضمن قبولًا أو تمويلًا، ولسنا حاسبة أسعار. القرار والشروط النهائية دائمًا عند الجهة المانحة.</p>
+    <h2 id="about-title">ليه عملت رادار المنح؟</h2>
+    <p>بدأ رادار المنح من سؤال بسيط: ليه ممكن فرصة كويسة تضيع لمجرد إن الطالب عرفها متأخر أو ما فهمش مستنداتها من بدري؟ أنا علي، طالب علوم وتكنولوجيا الأغذية في الأزهر، وجمعت هنا المنح بمصدرها الرسمي وتاريخ آخر تحديث للدفعة والمؤكد من المتوقع، مع المستندات والوقت المقترح لبدء كل مستند.</p>
+    <p>الرادار مش جهة مانحة ولا مكتب تقديم ولا وعد بالقبول أو التمويل؛ هو مساحة عربية هادية تساعدك تبدأ بدري وتقرر بوضوح.</p>
+    <p>ولو جربت الرادار، يسعدني جدًا تبعتلي رأيك على الميل: إيه اللي سهّل عليك؟ وإيه اللي لخبطك أو نفسك يتحسن؟ دي لسه التجربة الأولية، وأنا مستني رأيك بحماس جدًا، لأن كل ملاحظة منك هتساعدني أخلي الرادار أنفع وأسهل للي هيستخدمه بعدك.</p>
+    <p class="about-feedback"><a class="about-feedback-link" href="mailto:alimohamedga7ed@gmail.com?subject=%D8%B1%D8%A3%D9%8A%D9%8A%20%D9%81%D9%8A%20%D8%A7%D9%84%D8%AA%D8%AC%D8%B1%D8%A8%D8%A9%20%D8%A7%D9%84%D8%A3%D9%88%D9%84%D9%8A%D8%A9%20%D9%84%D8%B1%D8%A7%D8%AF%D8%A7%D8%B1%20%D8%A7%D9%84%D9%85%D9%86%D8%AD">ابعت رأيك إلى <span dir="ltr">alimohamedga7ed@gmail.com</span></a></p>
     <p class="waitlist-note"><strong>معكش كود دعوة؟</strong> تقدر تتصفح وتكمل ملفك كزائر الآن. قائمة الانتظار بالبريد لم تُفعّل بعد؛ لن نجمع بريدك قبل وجود حفظ آمن وسياسة احتفاظ وإلغاء واضحة.</p>
-  </section>
-
-  <section class="closing" aria-labelledby="closing-title">
-    <h2 id="closing-title">تابع مواعيدك من مكان واحد.</h2>
-    <p>ابدأ بمتابعة منحة واحدة، ودع الرادار ينظّم الباقي.</p>
-    <a class="btn btn-gold" href="scholarships.html">ابدأ الآن</a>
   </section>
 </main>
 
@@ -126,7 +112,7 @@
   <nav class="footer-info" aria-label="روابط معلومات"><a href="index.html#about">من نحن</a><a href="index.html#how">كيف يعمل؟</a><a href="overview.html">رؤية عامة</a><a href="terms.html">الشروط</a><a href="privacy.html">الخصوصية</a></nav>
 </footer>
 <nav class="bottom-nav" aria-label="تنقل سريع">
-  <a data-nav="home" href="index.html">الرئيسية</a><a data-nav="scholarships" href="scholarships.html">المنح</a><a data-nav="pipeline" href="pipeline.html">قائمتي</a><a data-nav="calendar" href="calendar.html">التقويم</a><a data-nav="compare" href="compare.html">المقارنة</a></nav>
+  <a data-nav="scholarships" href="scholarships.html">المنح</a><a data-nav="profile" href="account.html#profile">ملفي</a><a data-nav="pipeline" href="pipeline.html">قائمتي</a><a data-nav="calendar" href="calendar.html">التقويم</a><a data-nav="compare" href="compare.html">المقارنة</a></nav>
 <script src="guides.js"></script>
 <script src="shell.js"></script>
 <script src="radar-core.js"></script>

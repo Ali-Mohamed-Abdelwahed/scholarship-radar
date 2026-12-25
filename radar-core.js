@@ -102,11 +102,21 @@
     return found;
   }
 
+  // Bounded memo: the same haystack is expanded several times per render
+  // (advanced filters + quick filter + query). Keys are the raw input
+  // strings, so a changed scholarship can never serve stale text.
+  const expandedSearchCache = new Map();
   function expandedSearchText(value) {
+    const key = String(value || "");
+    const hit = expandedSearchCache.get(key);
+    if (hit !== undefined) return hit;
     const base = normalizeSearchText(value);
     const additions = [];
     for (const index of conceptsIn(base)) additions.push(...SYNONYM_GROUPS[index]);
-    return normalizeSearchText(`${base} ${additions.join(" ")}`);
+    const result = normalizeSearchText(`${base} ${additions.join(" ")}`);
+    if (expandedSearchCache.size >= 500) expandedSearchCache.clear();
+    expandedSearchCache.set(key, result);
+    return result;
   }
 
   // Editorial negation must not become a positive search match. Remove only
@@ -123,20 +133,32 @@
       .join(" ");
   }
 
+  const scholarshipTextCache = new WeakMap();
   function scholarshipSearchText(scholarship) {
     const s = scholarship || {};
+    // Identity alone is not enough: validate against the source fields so
+    // an in-place mutation can never serve stale search text.
+    const sourceKey = [s.name, s.slug, s.provider, s.country, s.level,
+      s.funding_type, s.funding_coverage, s.fields, s.search_aliases,
+      s.public_notes].join("\u0000");
+    if (scholarship && typeof scholarship === "object") {
+      const hit = scholarshipTextCache.get(scholarship);
+      if (hit && hit.key === sourceKey) return hit.result;
+    }
     const levelLabels = [
       matchesLevel(s.level, "master") ? "ماجستير" : "",
       matchesLevel(s.level, "phd") ? "دكتوراه" : "",
       matchesLevel(s.level, "bachelor") ? "بكالوريوس" : "",
     ].filter(Boolean).join(" ");
-    return expandedSearchText([
+    const result = expandedSearchText([
       s.name, s.slug, s.provider, s.country, s.level, levelLabels,
       stripNegatedClauses(s.fields),
       s.funding_type, fundingArabic(s).typeLabel, s.funding_coverage,
       stripNegatedClauses(s.search_aliases),
       stripNegatedClauses(s.public_notes),
     ].filter(Boolean).join(" "));
+    if (scholarship && typeof scholarship === "object") scholarshipTextCache.set(scholarship, { key: sourceKey, result });
+    return result;
   }
 
   // Degree matching reads the structured level field only. In particular,
@@ -160,14 +182,14 @@
     return false;
   }
 
-  function matchesSearchText(haystackValue, queryValue) {
-    const query = normalizeSearchText(queryValue);
-    if (!query) return true;
-    const haystack = expandedSearchText(haystackValue);
+  // The query side (concepts + uncovered tokens) is a pure function of the
+  // normalized query, yet it was recomputed for every scholarship. Cache it
+  // bounded; results are identical by construction.
+  const preparedQueryCache = new Map();
+  function preparedQuery(query) {
+    const hit = preparedQueryCache.get(query);
+    if (hit) return hit;
     const queryConcepts = conceptsIn(query);
-    for (const index of queryConcepts) {
-      if (!SYNONYM_GROUPS[index].some((term) => phrasePresent(haystack, term))) return false;
-    }
     let remainder = ` ${query} `;
     const covered = queryConcepts
       .flatMap((index) => SYNONYM_GROUPS[index])
@@ -175,7 +197,23 @@
     for (const term of covered) {
       remainder = remainder.split(` ${term} `).join(" ");
     }
-    const tokens = normalizeSearchText(remainder).split(" ").filter(Boolean);
+    const prepared = {
+      queryConcepts,
+      tokens: normalizeSearchText(remainder).split(" ").filter(Boolean),
+    };
+    if (preparedQueryCache.size >= 64) preparedQueryCache.clear();
+    preparedQueryCache.set(query, prepared);
+    return prepared;
+  }
+
+  function matchesSearchText(haystackValue, queryValue) {
+    const query = normalizeSearchText(queryValue);
+    if (!query) return true;
+    const haystack = expandedSearchText(haystackValue);
+    const { queryConcepts, tokens } = preparedQuery(query);
+    for (const index of queryConcepts) {
+      if (!SYNONYM_GROUPS[index].some((term) => phrasePresent(haystack, term))) return false;
+    }
     return tokens.every((token) => haystack.includes(token));
   }
 
@@ -211,6 +249,35 @@
       missing,
       message: sufficient ? "" : "أكمل ملفك لترى توافقك",
     };
+  }
+
+  function effectiveCatalogView(explicitView, profileSufficient) {
+    if (explicitView === "fit" || explicitView === "all") return explicitView;
+    return profileSufficient ? "fit" : "all";
+  }
+
+  // Fit is an initial shortlist, never an eligibility verdict. A missing
+  // cycle/deadline does not exclude; an explicit past deadline does.
+  // "other" is intentionally unmeasured: never hide scholarships behind a
+  // fit threshold whose level points are structurally zero. The catalog
+  // shows all of them, compatibility-sorted, with an explicit notice.
+  function classifyFit(input) {
+    const value = input && typeof input === "object" ? input : {};
+    if (!value.sufficient) return { fit: false, reasons: ["profile"] };
+    const target = String(value.targetLevel || "");
+    if (target === "other") {
+      return { fit: true, reasons: [], unmeasuredLevel: true, showAllSorted: true };
+    }
+    const reasons = [];
+    const deadlineMs = value.deadlineMs === null || value.deadlineMs === undefined || value.deadlineMs === "" ? NaN : Number(value.deadlineMs);
+    const nowMs = Number.isFinite(Number(value.nowMs)) ? Number(value.nowMs) : Date.now();
+    if (Number.isFinite(deadlineMs) && deadlineMs < nowMs) reasons.push("expired");
+    if (["bachelor", "master", "phd"].includes(target) && !matchesLevel(value.level, target)) {
+      reasons.push("level");
+    }
+    const score = Number(value.score);
+    if (!Number.isFinite(score) || score < 50) reasons.push("low");
+    return { fit: reasons.length === 0, reasons };
   }
 
   const FUNDING_TYPE_AR = {
@@ -315,6 +382,8 @@
     matchesLevel,
     stripNegatedClauses,
     profileReadiness,
+    effectiveCatalogView,
+    classifyFit,
     fundingArabic,
     countryArabic,
     levelArabic,

@@ -117,7 +117,7 @@ async function load(sessionArg){
   for (const s of list) {
     const th = el("th"); th.scope="col";
     const a = el("a", "", s.name || "منحة");
-    a.href = `scholarship.html?id=${encodeURIComponent(s.id)}`;
+    a.href = `scholarship.html?id=${encodeURIComponent(s.id)}&return=${encodeURIComponent("compare.html" + location.search)}`;
     th.append(a);
     headRow.append(th);
   }
@@ -166,7 +166,7 @@ async function load(sessionArg){
     if (!c) return "لا توجد دورة منشورة";
     return c.status === "confirmed" ? "دورة مؤكدة" : "دورة متوقعة — لم تُعلن رسميًا بعد";
   }));
-  row("آخر تحقق من المصدر", list.map((s)=>{
+  row("آخر تحديث لبيانات هذه الدفعة", list.map((s)=>{
     const c = cycleOf.get(Number(s.id));
     return c?.last_verified ? dateFmt(c.last_verified) : "غير معلن";
   }));
@@ -180,7 +180,13 @@ async function load(sessionArg){
     for (const tag of tags) {
       const req = reqByTag.get(tag) || { name: tag };
       const guide = (window.REQUIREMENT_GUIDES || {})[tag];
-      ul.append(el("li", "", guide ? `${guide.name} · ${req.name}` : req.name));
+      const li = el("li", "", guide?.name || req.name);
+      if (guide && req.name && req.name !== guide.name) {
+        const english = el("span", "doc-en", req.name);
+        english.dir = "ltr";
+        li.append(english);
+      }
+      ul.append(li);
     }
     wrap.append(ul);
     return wrap;

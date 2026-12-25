@@ -59,7 +59,9 @@ function countdownText(cycle) {
   const days = Math.floor(ms / 864e5);
   const hours = Math.floor((ms % 864e5) / 36e5);
   if (days > 0) return `متبقٍ ${days} يوم و${hours} ساعة`;
-  return `متبقٍ ${hours} ساعة فقط`;
+  if (hours > 0) return `متبقٍ ${hours} ساعة فقط`;
+  const minutes = Math.max(1, Math.ceil(ms / 6e4));
+  return `متبقٍ ${minutes} دقيقة فقط`;
 }
 
 function messageState(title, body, linkText, href) {
@@ -72,6 +74,21 @@ function messageState(title, body, linkText, href) {
     link.href = href;
     box.append(document.createElement("br"), link);
   }
+  return box;
+}
+
+function errorState() {
+  const box = el("div", "empty");
+  const mark = el("span", "empty-mark radar-pulse", "◎");
+  mark.setAttribute("aria-hidden", "true");
+  const retry = el("button", "btn btn-gold detail-btn", "حاول مرة أخرى");
+  retry.type = "button";
+  retry.addEventListener("click", () => loadOverview());
+  const link = el("a", "btn btn-ghost detail-btn", "العودة إلى المنح");
+  link.href = "scholarships.html";
+  box.append(mark, el("strong", "", "تعذر تحميل الرؤية العامة"),
+    document.createTextNode("تحقق من اتصالك ثم حاول مرة أخرى."),
+    document.createElement("br"), retry, document.createTextNode(" "), link);
   return box;
 }
 
@@ -102,7 +119,8 @@ function timeEstimate(rows) {
     total += hours;
     const weeks = Math.max((deadline.getTime() - now) / (7 * 864e5), 1);
     weekly += hours / weeks;
-    const key = `${deadline.getFullYear()}-${deadline.getMonth()}`;
+    const cairoParts = Object.fromEntries(new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Cairo", year: "numeric", month: "numeric" }).formatToParts(deadline).map((part) => [part.type, Number(part.value)]));
+    const key = `${cairoParts.year}-${cairoParts.month - 1}`;
     byMonth.set(key, (byMonth.get(key) || 0) + hours);
   }
   let busiest = null;
@@ -133,7 +151,7 @@ function renderOverview(data, byCycle, documentsByScholarship) {
   const table = el("div", "overview-rows");
   for (const r of rows) {
     const row = el("a", "overview-row");
-    if (r.s) row.href = `scholarship.html?id=${encodeURIComponent(r.s.id)}`;
+    if (r.s) row.href = `scholarship.html?id=${encodeURIComponent(r.s.id)}&return=${encodeURIComponent("overview.html" + location.search)}`;
     const pct = r.tags.length ? Math.round(r.done / r.tags.length * 100) : 0;
     row.append(el("strong", "", r.s?.name || "منحة محفوظة"));
     row.append(el("span", "stage-chip", STAGE_LABELS[r.entry.stage] || r.entry.stage));
@@ -156,7 +174,12 @@ function renderOverview(data, byCycle, documentsByScholarship) {
   box.replaceChildren(wrap);
 }
 
-async function loadOverview() {
+let overviewLoadSeq = 0;
+let authBooted = false;
+let lastAuthScope = null;
+
+async function loadOverview(sessionArg) {
+  const seq = ++overviewLoadSeq;
   const box = $("pipelineOverview");
   if (!box) return;
   if (!sb) {
@@ -164,21 +187,27 @@ async function loadOverview() {
     return;
   }
   try {
-    const { data: sessionData, error: sessionError } = await sb.auth.getSession();
-  // Protected marks sync (falls back to account-scoped localStorage until SQL 04 is run)
-  if (!sessionError && sessionData?.session?.user) {
-    const uid = sessionData.session.user.id;
-    const { data: marks, error: marksError } = await sb.from("checklist").select("requirement_tag,done").eq("user_id", uid).eq("scope", "student");
-    if (!marksError && Array.isArray(marks)) {
-      localScope = uid; loadDocumentChecks();
-      for (const row of marks) documentChecks[row.requirement_tag] = Boolean(row.done);
-      try { localStorage.setItem(`radar-document-checks:${uid}`, JSON.stringify(documentChecks)); } catch {}
+    let session = sessionArg;
+    if (session === undefined) {
+      const { data, error } = await sb.auth.getSession();
+      if (seq !== overviewLoadSeq) return;
+      if (error) throw error;
+      session = data?.session || null;
     }
-  }
-    if (sessionError) throw sessionError;
-    const user = sessionData?.session?.user || null;
-    localScope = user?.id || "guest";
+    const user = session?.user || null;
+    const reqScope = user?.id || "guest";
+    localScope = reqScope;
     loadDocumentChecks();
+    if (user) {
+      // Protected marks sync (falls back to account-scoped localStorage).
+      const { data: marks, error: marksError } = await sb.from("checklist").select("requirement_tag,done").eq("user_id", user.id).eq("scope", "student");
+      if (seq !== overviewLoadSeq) return;
+      if (!marksError && Array.isArray(marks)) {
+        for (const row of marks) documentChecks[row.requirement_tag] = Boolean(row.done);
+        try { localStorage.setItem(`radar-document-checks:${reqScope}`, JSON.stringify(documentChecks)); } catch {}
+      }
+    }
+    if (seq !== overviewLoadSeq) return;
     if (!user) {
       box.replaceChildren(messageState(
         "سجّل الدخول لترى رؤيتك العامة",
@@ -188,14 +217,14 @@ async function loadOverview() {
       ));
       return;
     }
-    const [s, c, req, docs, pipeline] = await Promise.all([
+    const [s, c, docs, pipeline] = await Promise.all([
       sb.from("public_scholarships").select("id,name").order("name"),
       sb.from("public_cycles").select("id,scholarship_id,status,closes_on,closes_at_effective,last_verified").order("closes_on"),
-      sb.from("public_requirements").select("tag,name,lead_days,scope"),
       sb.from("public_scholarship_documents").select("scholarship_id,requirement_tag"),
       sb.from("pipeline").select("cycle_id,stage,next_step,updated_at").eq("user_id", user.id).order("updated_at", { ascending: false }),
     ]);
-    const failed = [s, c, req, docs, pipeline].find((res) => res.error);
+    if (seq !== overviewLoadSeq) return;
+    const failed = [s, c, docs, pipeline].find((res) => res.error);
     if (failed) throw failed.error;
     if (!pipeline.data?.length) {
       box.replaceChildren(messageState(
@@ -224,17 +253,33 @@ async function loadOverview() {
         byCycle.set(Number(cycle.id), { scholarship, cycle });
       }
     }
+    if (seq !== overviewLoadSeq) return;
     renderOverview(pipeline.data, byCycle, documentsByScholarship);
   } catch (error) {
+    if (seq !== overviewLoadSeq) return;
     console.error(error);
-    box.replaceChildren(messageState(
-      "تعذر تحميل الرؤية العامة",
-      "تحقق من اتصالك ثم حاول مرة أخرى.",
-      "العودة إلى المنح",
-      "scholarships.html"
-    ));
+    box.replaceChildren(errorState());
   }
 }
 
-if (sb) sb.auth.onAuthStateChange(()=>{ window.setTimeout(loadOverview,0); });
-loadOverview();
+if (sb) {
+  sb.auth.onAuthStateChange((event, session) => {
+    const nextScope = session?.user?.id || "guest";
+    if (!authBooted) {
+      if (event !== "INITIAL_SESSION") return;
+      authBooted = true;
+      lastAuthScope = nextScope;
+      window.setTimeout(() => loadOverview(session), 0);
+      return;
+    }
+    // TOKEN_REFRESHED / USER_UPDATED for the same scope must not rebuild
+    // the page or refetch; only an identity change reloads.
+    if (nextScope === lastAuthScope) return;
+    lastAuthScope = nextScope;
+    window.setTimeout(() => loadOverview(session), 0);
+  });
+  // Safety net only: if INITIAL_SESSION never arrives, load via getSession.
+  window.setTimeout(() => { if (!authBooted) loadOverview(); }, 3000);
+} else {
+  loadOverview(null);
+}

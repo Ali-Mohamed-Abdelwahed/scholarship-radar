@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="description" content="تصفح المنح الموثقة بالمصدر الرسمي وقارن بينها وتابع خطوات التقديم.">
+<meta name="description" content="تصفح المنح مع رابط المصدر الرسمي وتاريخ تحديث البيانات وقارن بينها وتابع خطوات التقديم.">
 <meta name="theme-color" content="#102C27">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' https://fonts.googleapis.com 'unsafe-inline'; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self' https://ztyrzvubfzlkkuajcmwe.supabase.co wss://ztyrzvubfzlkkuajcmwe.supabase.co; object-src 'none'; base-uri 'self'; form-action 'self'">
 <title>المنح المتاحة — رادار المنح</title>
@@ -12,11 +12,11 @@
 <meta property="og:locale" content="ar_EG">
 <meta property="og:site_name" content="رادار المنح">
 <meta property="og:title" content="المنح المتاحة — رادار المنح">
-<meta property="og:description" content="تصفح المنح الموثقة بالمصدر الرسمي وقارن بينها وتابع خطوات التقديم.">
+<meta property="og:description" content="تصفح المنح مع رابط المصدر الرسمي وتاريخ تحديث البيانات وقارن بينها وتابع خطوات التقديم.">
 <meta property="og:url" content="https://ali-mohamed-abdelwahed.github.io/scholarship-radar/scholarships.html">
 <meta name="twitter:card" content="summary">
 <meta name="twitter:title" content="المنح المتاحة — رادار المنح">
-<meta name="twitter:description" content="تصفح المنح الموثقة بالمصدر الرسمي وقارن بينها وتابع خطوات التقديم.">
+<meta name="twitter:description" content="تصفح المنح مع رابط المصدر الرسمي وتاريخ تحديث البيانات وقارن بينها وتابع خطوات التقديم.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='28' fill='%23102C27'/%3E%3Ccircle cx='32' cy='32' r='20' fill='none' stroke='%23DCE8E1' stroke-width='3'/%3E%3Ccircle cx='32' cy='32' r='11' fill='none' stroke='%23C5A46D' stroke-width='3'/%3E%3Ccircle cx='42' cy='22' r='4' fill='%23C5A46D'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -36,6 +36,7 @@
     <a data-nav="overview" href="overview.html">رؤية عامة</a>
     <a data-nav="calendar" href="calendar.html">التقويم</a>
     <a data-nav="compare" href="compare.html">المقارنة</a>
+    <a data-nav="profile" href="account.html#profile">ملفي</a>
     <a data-nav="account" href="account.html">حسابي</a>
     <a data-nav="terms" href="terms.html">الشروط</a>
     <a data-nav="privacy" href="privacy.html">الخصوصية</a>
@@ -43,13 +44,16 @@
   <div id="authBox" class="auth-chip"></div>
 </header>
 <main id="main" class="wrap page-wrap" tabindex="-1">
+<noscript><section class="noscript-note" aria-label="JavaScript متعطل"><strong>الصفحة دي بتحتاج JavaScript عشان تعرض المنح ومواعيدها.</strong><p>فعّل JavaScript من إعدادات المتصفح أو افتح الموقع من متصفح تاني. مفيش بيانات مخفية عنك؛ كل منحة مصدرها الرسمي مذكور في صفحتها عند التحميل.</p></section></noscript>
 <section class="card profile-first" aria-labelledby="profile-first-title">
-  <div><p class="eyebrow">ابدأ من ملفك</p><h1 id="profile-first-title">أكمل ملفك لترى توافقك</h1><p>من غير مستوى وتخصص ومعلومتين إضافيتين على الأقل، هنعرض المنح من غير نسبة توافق مضللة. تقدر تبحث بالعربية مثل: زراعة، ألمانيا، ماجستير.</p></div>
-  <a class="btn btn-gold" href="account.html#profile">أكمل ملفك</a>
+  <div><p class="eyebrow">ابدأ من ملفك</p><h1 id="profile-first-title">أكمل ملفك لترى توافقك</h1><p id="profile-first-text">من غير مستوى وتخصص ومعلومتين إضافيتين على الأقل، هنعرض المنح من غير نسبة توافق مضللة. تقدر تبحث بالعربية مثل: زراعة، ألمانيا، ماجستير.</p></div>
+  <div class="profile-first-actions"><a class="btn btn-gold" id="profile-first-cta" href="account.html#profile">خصص ملفك الدراسي</a><a class="btn btn-ghost hidden" id="profile-fit-cta" href="scholarships.html?view=fit">شوف المنح المناسبة ليك</a></div>
 </section>
 <section class="card catalog-search" aria-label="بحث وتصفية المنح">
 <form class="hero-search" id="heroSearch" role="search"><label class="sr-only" for="searchInput">ابحث عن منحة</label><input id="searchInput" type="search" placeholder="ابحث: زراعة، ألمانيا" autocomplete="off"><button class="btn btn-gold" type="submit">ابحث</button></form>
-<div class="chips" aria-label="فلاتر سريعة"><button type="button" class="chip is-active" data-filter="">الكل</button><button type="button" class="chip" data-filter="__master">ماجستير</button><button type="button" class="chip" data-filter="__phd">دكتوراه</button><button type="button" class="chip" data-filter="__full">تمويل كامل</button><button type="button" class="chip" data-filter="__confirmed">موعد مؤكد</button></div>
+<div class="catalog-view" role="group" aria-label="عرض المنح"><button type="button" class="catalog-view-btn" data-catalog-view="fit" aria-pressed="false">مناسبة ليك أوليًا</button><button type="button" class="catalog-view-btn is-active" data-catalog-view="all" aria-pressed="true">كل المنح</button></div>
+<p id="fitSummary" class="fit-summary hidden" role="status" aria-live="polite"></p>
+<div class="chips catalog-chips" aria-label="أنواع المنح وفلاتر سريعة"><button type="button" class="chip is-active" data-filter="" aria-pressed="true">الكل</button><button type="button" class="chip" data-filter="__bachelor" aria-pressed="false">بكالوريوس</button><button type="button" class="chip" data-filter="__master" aria-pressed="false">ماجستير</button><button type="button" class="chip" data-filter="__phd" aria-pressed="false">دكتوراه</button><button type="button" class="chip" data-filter="__full" aria-pressed="false">تمويل كامل</button><button type="button" class="chip" data-filter="__closing" aria-pressed="false">تقفل خلال 90 يوم</button><button type="button" class="chip" data-filter="__confirmed" aria-pressed="false">موعد مؤكد</button></div>
 
 <div class="filter-toolbar"><button type="button" id="openFilters" class="btn btn-ghost" aria-haspopup="dialog" aria-controls="advancedFilters">الفلاتر <span id="filterCount" class="filter-count hidden">0</span></button><p id="resultCount" class="result-count" role="status" aria-live="polite"></p></div><div id="activeFilters" class="active-filters" aria-label="الفلاتر المختارة"></div>
 <dialog id="advancedFilters" class="filter-sheet" aria-labelledby="filters-title"><form method="dialog" class="filter-form"><div class="filter-head"><h2 id="filters-title">تصفية المنح</h2><button class="icon-btn" value="cancel" aria-label="إغلاق الفلاتر">×</button></div><div class="form-grid"><label>الدولة<select id="filterCountry"><option value="">كل الدول</option></select></label><label>الدرجة<select id="filterDegree"><option value="">كل الدرجات</option><option value="master">ماجستير</option><option value="phd">دكتوراه</option><option value="bachelor">بكالوريوس</option></select></label><label>المجال<input id="filterField" type="search" placeholder="مثال: زراعة أو علوم الأغذية أو هندسة"></label><label>التمويل<select id="filterFunding"><option value="">كل التمويل</option><option value="full">كامل</option><option value="tuition_plus">رسوم وأكثر</option><option value="partial">جزئي</option></select></label><label>اللغة<input id="filterLanguage" type="search" placeholder="غير متاحة لكل المنح بعد"></label><label>حالة الموعد<select id="filterStatus"><option value="">الكل</option><option value="confirmed">موعد مؤكد</option><option value="expected">موعد متوقع</option><option value="closing">موعد إغلاق خلال 90 يومًا</option><option value="open">موعد إغلاق لم يمر</option></select></label><label>التوافق الأولي<select id="filterFit"><option value="">الكل</option><option value="70">70% فأكثر</option><option value="50">50% فأكثر</option></select></label></div><p class="fineprint">التوافق أولي من بيانات ملفك، وأهلية التقديم تحددها الجهة المانحة. فلتر اللغة بحث نصي في البيانات المنشورة وليس حقل لغة دراسة مؤكدًا؛ عدم الظهور لا يعني أن اللغة غير متاحة.</p><div class="row filter-actions"><button type="button" id="clearFilters" class="btn btn-ghost">مسح الكل</button><button type="submit" id="applyFilters" class="btn btn-gold">عرض النتائج</button></div></form></dialog>
@@ -60,13 +64,13 @@
         <p class="eyebrow">على الرادار الآن</p>
         <h2 id="scholarships-title">المنح المتاحة</h2>
       </div>
-      <p class="section-note">كل بطاقة تحمل مصدرها الرسمي وتاريخ آخر تحقق. الموعد «المتوقع» مبني على دورة سابقة ولم يُعلن رسميًا بعد.</p>
+      <p class="section-note">كل بطاقة تحمل مصدرها الرسمي وتاريخ آخر تحديث للدفعة. الموعد «المتوقع» مبني على دورة سابقة ولم يُعلن رسميًا بعد.</p>
     </div>
     <div class="catalog-tools">
       <label for="sortSelect">ترتيب المنح
         <select id="sortSelect"><option value="deadline">الأقرب إغلاقًا</option><option value="compatibility">الأعلى توافقًا</option><option value="name">الاسم</option></select>
       </label>
-      <p>اختر حتى 3 منح للمقارنة، واحفظ المنحة في قائمتك لمتابعة مرحلتها ومستنداتها.</p>
+      <p>اختر حتى 3 منح للمقارنة، وتابع المنحة كزائر على هذا الجهاز أو بحسابك لمتابعة مرحلتها ومستنداتها ومواعيدها.</p>
     </div>
     <p id="loadMsg" class="msg" role="status" aria-live="polite">جارٍ التحميل…</p>
     <div id="cards" class="grid"></div>
@@ -83,7 +87,7 @@
 </main>
 <footer><span class="brand-mark small" aria-hidden="true"><i></i></span><p>رادار المنح · نسخة تجريبية محدودة · تحقق دائمًا من المصدر الرسمي قبل التقديم.</p><nav class="footer-info" aria-label="روابط معلومات"><a href="index.html#about">من نحن</a><a href="index.html#how">كيف يعمل؟</a><a href="overview.html">رؤية عامة</a><a href="terms.html">الشروط</a><a href="privacy.html">الخصوصية</a></nav></footer>
 <nav class="bottom-nav" aria-label="تنقل سريع">
-  <a data-nav="home" href="index.html">الرئيسية</a><a data-nav="scholarships" href="scholarships.html">المنح</a><a data-nav="pipeline" href="pipeline.html">قائمتي</a><a data-nav="calendar" href="calendar.html">التقويم</a><a data-nav="compare" href="compare.html">المقارنة</a></nav>
+  <a data-nav="scholarships" href="scholarships.html">المنح</a><a data-nav="profile" href="account.html#profile">ملفي</a><a data-nav="pipeline" href="pipeline.html">قائمتي</a><a data-nav="calendar" href="calendar.html">التقويم</a><a data-nav="compare" href="compare.html">المقارنة</a></nav>
 <script src="guides.js"></script>
 <script src="shell.js"></script>
 <script src="radar-core.js"></script>

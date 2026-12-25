@@ -15,6 +15,8 @@
   const ownerMsg = $("ownerMsg");
   let pendingFactorId = null;
   let loading = false;
+  let initSeq = 0;
+  let currentOwnerId = null;
 
   function el(tag, className, text) {
     const node = document.createElement(tag);
@@ -139,7 +141,7 @@
       ["مراجعات مستحقة", s.reviews?.due, `عاجلة: ${s.reviews?.urgent_due ?? 0} · متأخرة: ${s.reviews?.overdue ?? 0}`],
       ["يغلق خلال 7 أيام", s.catalog?.closing_7d, `خلال 30 يومًا: ${s.catalog?.closing_30d ?? 0} · 45 يومًا: ${s.catalog?.closing_45d ?? 0}`],
       ["دورات متوقعة", s.catalog?.cycles_expected, `مؤكدة: ${s.catalog?.cycles_confirmed ?? 0} · مغلقة: ${s.catalog?.cycles_closed ?? 0}`],
-      ["تحقق قديم +30 يوم", s.catalog?.stale_verified_30d, `تغييرات آخر 30 يومًا: ${s.catalog?.changes_30d ?? 0}`],
+      ["تحديث دفعة قديم +30 يوم", s.catalog?.stale_verified_30d, `تغييرات آخر 30 يومًا: ${s.catalog?.changes_30d ?? 0}`],
       ["قوائم المتابعة", s.users?.pipeline_entries, `مستخدمون لديهم قائمة: ${s.users?.pipeline_users ?? 0} · ملفات: ${s.users?.profiles ?? 0}`]
     ];
     $("ownerSummary").replaceChildren(...cards.map((c) => summaryCard(...c)));
@@ -226,7 +228,7 @@
       const meta = el("p", "owner-muted",
         `${r.provider || ""} · ${r.country || ""} · منحة #${r.scholarship_id} · دورة ${r.cycle_label || "غير معلنة"} (${statusLabel(r.cycle_status)})`);
       const dates = el("p", "owner-dates",
-        `الإغلاق: ${fmtDate(r.closes_on)} · آخر تحقق: ${fmtDate(r.last_verified)} · المراجعة: ${fmtDate(r.next_review_at)} · الحالة: ${statusLabel(r.review_status)}`);
+        `الإغلاق: ${fmtDate(r.closes_on)} · آخر تحديث للدفعة: ${fmtDate(r.last_verified)} · المراجعة: ${fmtDate(r.next_review_at)} · الحالة: ${statusLabel(r.review_status)}`);
       const note = el("p", "owner-message", r.note || "لا ملاحظة مراجعة.");
       const links = el("div", "owner-links");
       links.append(sourceLink(r.official_url, "المصدر الرسمي للمنحة"));
@@ -234,7 +236,7 @@
         links.append(sourceLink(r.source_url, "مصدر المراجعة"));
       }
       const detail = el("a", "owner-source", "فتح بطاقة المنحة");
-      detail.href = `scholarship.html?id=${encodeURIComponent(r.scholarship_id)}`;
+      detail.href = `scholarship.html?id=${encodeURIComponent(r.scholarship_id)}&return=owner.html`;
       links.append(detail);
 
       const form = el("form", "owner-form owner-inline-form");
@@ -315,6 +317,9 @@
 
   async function loadDashboard() {
     if (loading) return;
+    const ownerId = currentOwnerId;
+    const seq = initSeq;
+    if (!ownerId) { await init(); return; }
     loading = true;
     ownerMsg.textContent = "جارٍ تحميل بيانات المالك…";
     try {
@@ -327,6 +332,7 @@
         rpc("owner_change_log", { p_limit: 30 }),
         rpc("owner_recent_actions", { p_limit: 30 })
       ]);
+      if (seq !== initSeq || ownerId !== currentOwnerId) return;
       gate.classList.add("hidden");
       dashboard.classList.remove("hidden");
       renderSummary(summary || {});
@@ -336,6 +342,7 @@
       renderActions(actions || []);
       ownerMsg.textContent = "تم تحديث لوحة المالك.";
     } catch (error) {
+      if (seq !== initSeq || ownerId !== currentOwnerId) return;
       ownerMsg.textContent = "";
       showError(gateMsg, error, "تعذر تحميل لوحة المالك.");
       setGate("تعذر فتح بيانات المالك",
@@ -346,13 +353,16 @@
   }
 
   async function init() {
+    const seq = ++initSeq;
     if (!configured) {
       setGate("إعداد Supabase غير مكتمل", "لا يمكن التحقق من صلاحية المالك الآن.");
       return;
     }
     try {
       const { data, error } = await sb.auth.getSession();
+      if (seq !== initSeq) return;
       if (error) throw error;
+      currentOwnerId = data?.session?.user?.id || null;
       if (!data?.session?.user) {
         setGate("سجّل الدخول أولًا",
           "لوحة المالك متاحة فقط لحساب المالك بعد التحقق بخطوتين.",
@@ -360,7 +370,8 @@
         return;
       }
       const status = await accessStatus();
-      if (!status.is_owner_role) {
+      if (seq !== initSeq) return;
+      if (!status.is_owner_role) { currentOwnerId = null;
         setGate("هذه الصفحة للمالك فقط",
           "حسابك الحالي لا يحمل دور المالك، ولم تُطلب أي بيانات إدارة.",
           [actionLink("index.html", "العودة إلى الرئيسية")]);
@@ -370,8 +381,11 @@
         await prepareMfa(status);
         return;
       }
+      if (seq !== initSeq) return;
       await loadDashboard();
     } catch (error) {
+      if (seq !== initSeq) return;
+      currentOwnerId = null;
       setGate("تعذر التحقق من صلاحية المالك",
         "قد تكون SQL 07 غير مطبقة بعد. لم تظهر أي بيانات إدارة.");
       showError(gateMsg, error);
@@ -405,10 +419,16 @@
     if (form.id === "changeForm") {
       event.preventDefault();
       const fd = new FormData(form);
+      const scholarshipId = Number(fd.get("scholarship_id"));
+      if (!Number.isInteger(scholarshipId) || scholarshipId <= 0) {
+        ownerMsg.textContent = "أدخل رقم منحة صحيحًا أكبر من صفر.";
+        form.elements.scholarship_id?.focus();
+        return;
+      }
       ownerMsg.textContent = "جارٍ تسجيل التغيير…";
       try {
         await rpc("owner_record_change", {
-          p_scholarship_id: Number(fd.get("scholarship_id")),
+          p_scholarship_id: scholarshipId,
           p_field: fd.get("field"),
           p_old_value: fd.get("old_value") || "",
           p_new_value: fd.get("new_value"),
@@ -440,10 +460,12 @@
     if (form.dataset.reportId) {
       event.preventDefault();
       const fd = new FormData(form);
+      const reportId = Number(form.dataset.reportId);
+      if (!Number.isInteger(reportId) || reportId <= 0) { ownerMsg.textContent = "رقم البلاغ غير صالح؛ حدّث الصفحة وحاول مرة أخرى."; return; }
       ownerMsg.textContent = "جارٍ حفظ فرز البلاغ…";
       try {
         await rpc("owner_triage_report", {
-          p_report_id: Number(form.dataset.reportId),
+          p_report_id: reportId,
           p_status: fd.get("status"),
           p_note: fd.get("note") || "",
           p_source_url: fd.get("source_url") || null
@@ -456,19 +478,39 @@
     if (form.dataset.reviewId) {
       event.preventDefault();
       const fd = new FormData(form);
+      const reviewId = Number(form.dataset.reviewId);
+      if (!Number.isInteger(reviewId) || reviewId <= 0) { ownerMsg.textContent = "رقم المراجعة غير صالح؛ حدّث الصفحة وحاول مرة أخرى."; return; }
       ownerMsg.textContent = "جارٍ إكمال المراجعة…";
       try {
         await rpc("owner_complete_review", {
-          p_review_id: Number(form.dataset.reviewId),
+          p_review_id: reviewId,
           p_next_review_at: fd.get("next_review_at"),
           p_source_url: fd.get("source_url"),
           p_note: fd.get("note") || ""
         });
         await loadDashboard();
-        ownerMsg.textContent = "اكتملت المراجعة وتحدّث تاريخ التحقق.";
+        ownerMsg.textContent = "اكتملت المراجعة وتحدّث تاريخ تحديث البيانات.";
       } catch (error) { showError(ownerMsg, error, "تعذر إكمال المراجعة."); }
     }
   });
+
+  if (configured) {
+    sb.auth.onAuthStateChange((event, session) => {
+      if (event === "PASSWORD_RECOVERY") {
+        window.location.replace("account.html" + window.location.search + window.location.hash);
+        return;
+      }
+      const nextId = session?.user?.id || null;
+      if (event === "SIGNED_OUT" || (currentOwnerId && nextId !== currentOwnerId)) {
+        initSeq += 1;
+        currentOwnerId = null;
+        dashboard.classList.add("hidden");
+        setGate("سجّل الدخول أولًا",
+          "لوحة المالك متاحة فقط لحساب المالك بعد التحقق بخطوتين.",
+          [actionLink("account.html", "الذهاب إلى حسابي")]);
+      }
+    });
+  }
 
   init();
 })();
