@@ -16,6 +16,28 @@ const configured = Boolean(
 );
 const sb = configured ? window.supabase.createClient(cfg.supabaseUrl, cfg.supabaseAnonKey) : null;
 
+/* public_scholarships optional-column fallback:start
+   The live view may not expose search_aliases/public_notes yet. Try the full
+   select first; retry once without only those optional columns when PostgREST
+   specifically reports one of them missing. Other errors stay visible. */
+const PUBLIC_SCHOLARSHIP_COLUMNS_FULL = "id,slug,name,provider,country,level,fields,funding_type,funding_coverage,covers_tuition,covers_stipend,covers_housing,covers_insurance,covers_travel,search_aliases,public_notes,official_url";
+const PUBLIC_SCHOLARSHIP_COLUMNS_LEGACY = "id,slug,name,provider,country,level,fields,funding_type,funding_coverage,covers_tuition,covers_stipend,covers_housing,covers_insurance,covers_travel,official_url";
+function isMissingOptionalScholarshipColumnError(error) {
+  if (!error || typeof error !== "object") return false;
+  const text = [error.message, error.details, error.hint]
+    .filter(Boolean).join(" ").toLowerCase();
+  const mentionsOptionalColumn = /\b(search_aliases|public_notes)\b/.test(text);
+  if (!mentionsOptionalColumn) return false;
+  return error.code === "42703" || error.code === "PGRST204" ||
+    /does not exist|could not find .* column|schema cache/.test(text);
+}
+async function queryPublicScholarships(buildQuery) {
+  const first = await buildQuery(PUBLIC_SCHOLARSHIP_COLUMNS_FULL);
+  if (!first?.error || !isMissingOptionalScholarshipColumnError(first.error)) return first;
+  return buildQuery(PUBLIC_SCHOLARSHIP_COLUMNS_LEGACY);
+}
+/* public_scholarships optional-column fallback:end */
+
 const $ = (id) => document.getElementById(id);
 const RESEND_COOLDOWN_SECONDS = 60;
 const STAGE_LABELS = { interested: "مهتم", preparing: "أجهّز", applied: "قدّمت", result: "النتيجة" };
@@ -362,7 +384,7 @@ async function loadScholarships() {
   }
   try {
     const [s, c, req, docs, rules] = await Promise.all([
-      sb.from("public_scholarships").select("id,slug,name,provider,country,level,fields,funding_type,funding_coverage,covers_tuition,covers_stipend,covers_housing,covers_insurance,covers_travel,search_aliases,public_notes,official_url").order("name"),
+      queryPublicScholarships((columns) => sb.from("public_scholarships").select(columns).order("name")),
       sb.from("public_cycles").select("id,scholarship_id,status,closes_on,closes_at_effective,last_verified").order("closes_on"),
       sb.from("public_requirements").select("tag,name,lead_days,scope"),
       sb.from("public_scholarship_documents").select("scholarship_id,requirement_tag"),

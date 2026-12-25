@@ -4,6 +4,27 @@ const configured = Boolean(cfg.supabaseUrl && cfg.supabaseAnonKey &&
   !String(cfg.supabaseAnonKey).startsWith("REPLACE_") && window.supabase &&
   typeof window.supabase.createClient === "function");
 const sb = configured ? window.supabase.createClient(cfg.supabaseUrl, cfg.supabaseAnonKey) : null;
+/* public_scholarships optional-column fallback:start
+   The live view may not expose search_aliases/public_notes yet. Try the full
+   select first; retry once without only those optional columns when PostgREST
+   specifically reports one of them missing. Other errors stay visible. */
+const PUBLIC_SCHOLARSHIP_COLUMNS_FULL = "id,slug,name,provider,country,level,fields,funding_type,funding_coverage,covers_tuition,covers_stipend,covers_housing,covers_insurance,covers_travel,search_aliases,public_notes,official_url";
+const PUBLIC_SCHOLARSHIP_COLUMNS_LEGACY = "id,slug,name,provider,country,level,fields,funding_type,funding_coverage,covers_tuition,covers_stipend,covers_housing,covers_insurance,covers_travel,official_url";
+function isMissingOptionalScholarshipColumnError(error) {
+  if (!error || typeof error !== "object") return false;
+  const text = [error.message, error.details, error.hint]
+    .filter(Boolean).join(" ").toLowerCase();
+  const mentionsOptionalColumn = /\b(search_aliases|public_notes)\b/.test(text);
+  if (!mentionsOptionalColumn) return false;
+  return error.code === "42703" || error.code === "PGRST204" ||
+    /does not exist|could not find .* column|schema cache/.test(text);
+}
+async function queryPublicScholarships(buildQuery) {
+  const first = await buildQuery(PUBLIC_SCHOLARSHIP_COLUMNS_FULL);
+  if (!first?.error || !isMissingOptionalScholarshipColumnError(first.error)) return first;
+  return buildQuery(PUBLIC_SCHOLARSHIP_COLUMNS_LEGACY);
+}
+/* public_scholarships optional-column fallback:end */
 const $ = (id) => document.getElementById(id);
 function el(tag, cls, text){const n=document.createElement(tag);if(cls)n.className=cls;if(text!=null)n.textContent=String(text);return n;}
 function cairoWallToDate(y,m,d,h=23,mi=59,se=59){let utc=Date.UTC(y,m-1,d,h,mi,se);for(let i=0;i<3;i++){const parts=new Intl.DateTimeFormat("en-CA",{timeZone:"Africa/Cairo",year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",second:"2-digit",hourCycle:"h23"}).formatToParts(new Date(utc));const got=Object.fromEntries(parts.map(p=>[p.type,Number(p.value)]));const asUtc=Date.UTC(got.year,got.month-1,got.day,got.hour,got.minute,got.second);const wanted=Date.UTC(y,m-1,d,h,mi,se);const next=utc+(wanted-asUtc);if(next===utc)break;utc=next;}return new Date(utc);}
@@ -46,7 +67,7 @@ async function load(){
   let sRes,cRes,reqRes,docRes;
   try {
   [sRes, cRes, reqRes, docRes] = await Promise.all([
-    sb.from("public_scholarships").select("id,slug,name,provider,country,level,fields,funding_type,funding_coverage,covers_tuition,covers_stipend,covers_housing,covers_insurance,covers_travel,search_aliases,public_notes,official_url").in("id", uniqueIds),
+    queryPublicScholarships((columns) => sb.from("public_scholarships").select(columns).in("id", uniqueIds)),
     sb.from("public_cycles").select("id,scholarship_id,status,closes_on,closes_at_effective,last_verified").in("scholarship_id", uniqueIds).order("closes_on"),
     sb.from("public_requirements").select("tag,name,lead_days"),
     sb.from("public_scholarship_documents").select("scholarship_id,requirement_tag").in("scholarship_id", uniqueIds),
