@@ -46,7 +46,7 @@ async function load(){
   let sRes,cRes,reqRes,docRes;
   try {
   [sRes, cRes, reqRes, docRes] = await Promise.all([
-    sb.from("public_scholarships").select("id,name,provider,country,level,fields,funding_type,funding_coverage,covers_tuition,covers_stipend,covers_housing,covers_insurance,covers_travel,official_url").in("id", uniqueIds),
+    sb.from("public_scholarships").select("id,slug,name,provider,country,level,fields,funding_type,funding_coverage,covers_tuition,covers_stipend,covers_housing,covers_insurance,covers_travel,search_aliases,public_notes,official_url").in("id", uniqueIds),
     sb.from("public_cycles").select("id,scholarship_id,status,closes_on,closes_at_effective,last_verified").in("scholarship_id", uniqueIds).order("closes_on"),
     sb.from("public_requirements").select("tag,name,lead_days"),
     sb.from("public_scholarship_documents").select("scholarship_id,requirement_tag").in("scholarship_id", uniqueIds),
@@ -109,17 +109,27 @@ async function load(){
     tbody.append(tr);
     compareRows.push({label,cells,tr});
   };
+  const core=window.RADAR_CORE||{};
+  const fundingOf=(s)=>core.fundingArabic?core.fundingArabic(s):{
+    typeLabel:"نوع التمويل غير معلن في البيانات المنظمة",
+    rows:[],notCoveredText:"غير معلن في البيانات المنظمة؛ راجع المصدر الرسمي",
+    durationText:"غير معلنة في البيانات المنظمة؛ راجع المصدر الرسمي",
+    amountsText:"المبالغ التفصيلية في المصدر الرسمي"
+  };
+  const fundingRow=(key)=>list.map((s)=>fundingOf(s).rows.find((r)=>r.key===key)?.value||"غير معلن في البيانات المنظمة؛ راجع المصدر الرسمي");
   row("الجهة المانحة", list.map((s)=>s.provider));
-  row("الدولة", list.map((s)=>s.country));
-  row("المستوى", list.map((s)=>s.level));
-  row("المجالات", list.map((s)=>s.fields));
-  row("التمويل", list.map((s)=>s.funding_coverage || s.funding_type));
-  row("ما تغطيه", list.map((s)=>{
-    const labels=[["الرسوم",s.covers_tuition],["المعيشة",s.covers_stipend],["السكن",s.covers_housing],["التأمين",s.covers_insurance],["السفر",s.covers_travel]]
-      .filter(([,v])=>v==="yes"||v==="partial"||v===true)
-      .map(([label,v])=>v==="partial"?`${label} جزئيًا`:label);
-    return labels.length?labels.join(" · "):"غير مصنف بوضوح؛ راجع المصدر الرسمي";
-  }));
+  row("الدولة", list.map((s)=>core.countryArabic?core.countryArabic(s.country):(s.country||"غير معلنة في البيانات المنظمة")));
+  row("المستوى", list.map((s)=>core.levelArabic?core.levelArabic(s.level):(s.level||"غير معلن في البيانات المنظمة")));
+  row("المجالات", list.map((s)=>s.fields||"غير معلنة في البيانات المنظمة؛ راجع المصدر الرسمي"));
+  row("نوع التمويل", list.map((s)=>fundingOf(s).typeLabel));
+  row("الرسوم الدراسية", fundingRow("covers_tuition"));
+  row("الراتب أو بدل المعيشة الشهري", fundingRow("covers_stipend"));
+  row("السكن", fundingRow("covers_housing"));
+  row("التأمين", fundingRow("covers_insurance"));
+  row("السفر", fundingRow("covers_travel"));
+  row("ما لا يُغطى", list.map((s)=>fundingOf(s).notCoveredText));
+  row("المدة", list.map((s)=>fundingOf(s).durationText));
+  row("المبالغ التفصيلية", list.map((s)=>fundingOf(s).amountsText));
   row("آخر موعد للتقديم", list.map((s)=>{
     const c = cycleOf.get(Number(s.id));
     return c ? dateFmt(c.closes_at_effective || c.closes_on) : "غير معلن";
@@ -162,7 +172,7 @@ async function load(){
   const scroller = el("div", "compare-scroll"); scroller.append(table);
   const cellText=c=>c instanceof Node?`${c.textContent.trim()}|${c.querySelector?.("a")?.href||c.href||""}`:String(c||"غير معلن").trim();
   const isDiff=cells=>new Set(cells.map(cellText)).size>1;
-  const tools=el("div","compare-tools");const label=el("label","compare-toggle");const toggle=document.createElement("input");toggle.type="checkbox";toggle.id="differencesOnly";label.append(toggle,document.createTextNode("إظهار الاختلافات فقط"));tools.append(label,el("span","storage-label","اختيار المقارنة محفوظ على هذا الجهاز وقد يُزامَن عند تفعيل المزامنة"));
+  const tools=el("div","compare-tools");const label=el("label","compare-toggle");const toggle=document.createElement("input");toggle.type="checkbox";toggle.id="differencesOnly";label.append(toggle,document.createTextNode("إظهار الاختلافات فقط"));tools.append(label,el("span","storage-label","اختيار المقارنة محفوظ على هذا الجهاز ضمن نطاق حسابك الحالي أو الزائر"));
   const attributes=el("div","compare-attributes");
   for(const {label:rowLabel,cells} of compareRows){
     const section=el("section","compare-attribute");const h=el("h3","",rowLabel);if(isDiff(cells))h.append(" ",el("span","diff-badge","يوجد اختلاف"));section.append(h);

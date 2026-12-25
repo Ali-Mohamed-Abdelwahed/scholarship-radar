@@ -70,7 +70,7 @@ async function load(){
   let sRes,cRes,reqRes,docRes;
   try {
     [sRes,cRes,reqRes,docRes] = await Promise.all([
-      sb.from("public_scholarships").select("id,slug,name,provider,country,level,fields,funding_type,funding_coverage,official_url").eq("id",id).maybeSingle(),
+      sb.from("public_scholarships").select("id,slug,name,provider,country,level,fields,funding_type,funding_coverage,covers_tuition,covers_stipend,covers_housing,covers_insurance,covers_travel,search_aliases,public_notes,official_url").eq("id",id).maybeSingle(),
       sb.from("public_cycles").select("id,scholarship_id,status,closes_on,closes_at_effective,last_verified").eq("scholarship_id",id).order("closes_on"),
       sb.from("public_requirements").select("tag,name,lead_days"),
       sb.from("public_scholarship_documents").select("requirement_tag").eq("scholarship_id",id),
@@ -96,18 +96,18 @@ async function load(){
   document.title = s.name + " — رادار المنح";
   const setMeta=(selector,value)=>{const node=document.querySelector(selector);if(node)node.setAttribute("content",value);};
   setMeta('meta[property="og:title"]',document.title);setMeta('meta[name="twitter:title"]',document.title);
-  const shareDesc=[s.provider,s.country,s.level].filter(Boolean).join(" · ")||"تفاصيل المنحة ومصدرها الرسمي";
+  const core=window.RADAR_CORE||{};const countryText=core.countryArabic?core.countryArabic(s.country):s.country;const levelText=core.levelArabic?core.levelArabic(s.level):s.level;const funding=core.fundingArabic?core.fundingArabic(s):null;const shareDesc=[s.provider,countryText,levelText].filter(Boolean).join(" · ")||"تفاصيل المنحة ومصدرها الرسمي";
   setMeta('meta[name="description"]',shareDesc);setMeta('meta[property="og:description"]',shareDesc);setMeta('meta[name="twitter:description"]',shareDesc);
 
   const hero = el("section","detail-hero");
-  hero.append(el("p","eyebrow",[s.country,s.level].filter(Boolean).join(" · ")));
+  hero.append(el("p","eyebrow",[countryText,levelText].filter(Boolean).join(" · ")));
   hero.append(el("h1","",s.name));
   if(s.provider) hero.append(el("p","",s.provider));
   const chips = el("div","chips");
   if(cycle) chips.append(el("span","chip "+(cycle.status==="confirmed"?"confirmed":"expected"),
     cycle.status==="confirmed"?"دورة مؤكدة":"دورة متوقعة — لم تُعلن رسميًا بعد"));
   if(cycle) chips.append(el("span","chip","آخر موعد: "+dateFmt(cycle.closes_at_effective||cycle.closes_on)));
-  if(s.funding_coverage||s.funding_type) chips.append(el("span","chip",s.funding_coverage||s.funding_type));
+  chips.append(el("span","chip funding-chip",funding?funding.summary:"نوع التمويل غير معلن في البيانات المنظمة؛ راجع المصدر الرسمي"));
   hero.append(chips);
 
 
@@ -124,9 +124,23 @@ async function load(){
   trust.append(dl,el("p","fineprint","التوافق الأولي لا يعني أهلية رسمية؛ الجهة المانحة تحدد الأهلية والقبول."));
   const missing=[];
   if(!s.country)missing.push("الدولة"); if(!s.level)missing.push("الدرجة"); if(!s.fields)missing.push("المجالات");
-  if(!s.funding_coverage&&!s.funding_type)missing.push("التمويل"); if(!cycle)missing.push("الدورة والموعد");
+  if(!funding||funding.typeLabel.includes("غير معلن"))missing.push("نوع التمويل المنظم"); if(funding&&funding.unknown.length)missing.push(`تفاصيل تغطية: ${funding.unknown.join("، ")}`); if(!cycle)missing.push("الدورة والموعد");
   if(cycle&&!cycle.last_verified)missing.push("تاريخ آخر تحقق"); if(!s.official_url)missing.push("رابط المصدر الرسمي");
   if(!tags.length)missing.push("قائمة مستندات منظمة");
+  const fundingCard=el("section","card funding-details");
+  fundingCard.append(el("h2","","التمويل بالعربية"));
+  if(funding){
+    const fdl=el("dl","funding-list");
+    const addFunding=(label,value)=>{fdl.append(el("dt","",label),el("dd","",value));};
+    addFunding("نوع التمويل",funding.typeLabel);
+    for(const row of funding.rows) addFunding(row.label,row.value);
+    addFunding("ما لا يُغطى",funding.notCoveredText);
+    addFunding("المدة",funding.durationText);
+    addFunding("المبالغ التفصيلية",funding.amountsText);
+    fundingCard.append(fdl);
+  }else{
+    fundingCard.append(el("p","","تفاصيل التمويل المنظمة غير متاحة هنا؛ راجع المصدر الرسمي."));
+  }
   let missingCard=null;
   if(missing.length){missingCard=el("section","missing-info");missingCard.append(el("h2","","معلومات غير متاحة بعد"),el("p","",`لم تُحدد في البيانات التي راجعناها: ${missing.join("، ")}. لن نخمنها؛ راجع المصدر الرسمي.`));}
   const beforePay=el("section","card before-pay");beforePay.append(el("h2","","قبل ما تدفع"),el("p","muted","اسأل قبل الترجمة أو التوثيق أو اختبار اللغة: هل المستند مطلوب الآن؟ هل تُقبل نسخة إلكترونية؟ ما اللغة والصيغة والصلاحية؟ وهل الرسوم رسمية وتُدفع للجهة نفسها؟"));
@@ -141,7 +155,7 @@ async function load(){
 
   const prep = el("section","card");
   prep.append(el("h2","","كل ما تحتاج تجهيزه"));
-  prep.append(el("p","muted","علّم على كل مستند تنتهي منه، وسيتحدث تقدمك تلقائيًا. علامة الجاهزية محفوظة على هذا الجهاز وقد تُزامَن عند تفعيل المزامنة؛ راجع صلاحية كل مستند لهذه المنحة. اضغط «تفاصيل أكثر» لشرح أي طلب."));
+  prep.append(el("p","muted","علّم على كل مستند تنتهي منه، وسيتحدث تقدمك تلقائيًا. علامة الجاهزية تُحفظ على هذا الجهاز، وتُزامَن مع حسابك عند تسجيل الدخول؛ راجع صلاحية كل مستند لهذه المنحة. اضغط «تفاصيل أكثر» لشرح أي طلب."));
   if(!tags.length) prep.append(el("p","","لم تُربط مستندات منظمة بهذه المنحة بعد؛ راجع المصدر الرسمي."));
   for(const tag of tags){
     const req = reqByTag.get(tag)||{name:tag,lead_days:0};
@@ -249,7 +263,7 @@ async function load(){
   // Private notes (this device only for now; no account column yet)
   const notes = el("section","card");
   notes.append(el("h2","","ملاحظاتك الخاصة"));
-  notes.append(el("p","muted","اكتب ما تريد تذكّره عن هذه المنحة: روابط، أسماء، أفكار لخطاب الدافع. ملاحظاتك تُحفظ على هذا الجهاز ومرتبطة بحسابك الحالي؛ قد تُزامَن مع حسابك عند تفعيل المزامنة المحمية."));
+  notes.append(el("p","muted","اكتب ما تريد تذكّره عن هذه المنحة: روابط، أسماء، أفكار لخطاب الدافع. ملاحظاتك تُحفظ على هذا الجهاز ضمن نطاق حسابك الحالي، وتُزامَن مع حسابك عند تسجيل الدخول."));
   let allNotes = readScoped("radar-notes");
   const noteArea = document.createElement("textarea");
   noteArea.className = "notes-area"; noteArea.rows = 5; noteArea.maxLength = 5000;
@@ -269,7 +283,7 @@ async function load(){
     catch { noteMsg.textContent = "تعذر الحفظ على هذا الجهاز."; }
     if (sb && localScope !== "guest") {
       sb.from("scholarship_notes").upsert({ user_id: localScope, scholarship_id: s.id, note: noteArea.value }, { onConflict: "user_id,scholarship_id" })
-        .then(({ error }) => { noteMsg.textContent = error ? "حُفظت على هذا الجهاز؛ مزامنة الحساب غير مفعّلة بعد." : "حُفظت ملاحظاتك في حسابك وعلى هذا الجهاز."; });
+        .then(({ error }) => { noteMsg.textContent = error ? "حُفظت على هذا الجهاز؛ تعذرت مزامنة الحساب الآن." : "حُفظت ملاحظاتك في حسابك وعلى هذا الجهاز."; });
     }
   });
   noteRow.append(noteSave);
@@ -326,7 +340,7 @@ async function load(){
   }
 
   paint();
-  box.replaceChildren(hero,trust,...(missingCard?[missingCard]:[]),progress,...(timeline?[timeline]:[]),prep,beforePay,...(exportCard?[exportCard]:[]),notes,foot);
+  box.replaceChildren(hero,trust,fundingCard,...(missingCard?[missingCard]:[]),progress,...(timeline?[timeline]:[]),prep,beforePay,...(exportCard?[exportCard]:[]),notes,foot);
 }
 if (sb) sb.auth.onAuthStateChange(()=>{ window.setTimeout(load,0); });
 load();

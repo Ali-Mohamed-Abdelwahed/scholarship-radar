@@ -50,7 +50,7 @@ const addingCycleIds = new Set();
 const PAGE = document.body?.dataset.page || "";
 let recoveryMode = false;
 let lastProfileRenderKey = "";
-let profileAgeNationalityStorage = "device"; // server | device fallback until SQL 06 is live
+let profileAgeNationalityStorage = "device"; // server when available; device fallback is explicit in save messages
 
 /* ---------- DOM helpers (no innerHTML for data) ---------- */
 function el(tag, className, text) {
@@ -181,8 +181,11 @@ function setDocDone(tag, done) {
     if (box.dataset.documentCheck === tag) box.checked = done;
   }
 }
+const radarCore = window.RADAR_CORE || {};
 function normalized(value) {
-  return String(value || "").toLowerCase().replace(/[إأآ]/g, "ا").replace(/ى/g, "ي").replace(/ة/g, "ه").trim();
+  return radarCore.normalizeSearchText
+    ? radarCore.normalizeSearchText(value)
+    : String(value || "").toLowerCase().replace(/[إأآ]/g, "ا").replace(/ى/g, "ي").replace(/ة/g, "ه").trim();
 }
 function deadlineOf(cycle) {
   return parseDeadline(cycle?.closes_at_effective || cycle?.closes_on);
@@ -198,14 +201,17 @@ function countdownText(cycle) {
   return `متبقٍ ${hours} ساعة فقط`;
 }
 
-function fundingLabel(value){return {full:"تمويل كامل",tuition_plus:"رسوم وأكثر",partial:"تمويل جزئي"}[value]||value||"غير مصنف";}
+function fundingLabel(value){return radarCore.fundingArabic?radarCore.fundingArabic({funding_type:value}).typeLabel:({full:"تمويل كامل",tuition_plus:"الرسوم وأكثر",partial:"تمويل جزئي"}[value]||"نوع التمويل غير معلن في البيانات المنظمة");}
+function countryLabel(value){return radarCore.countryArabic?radarCore.countryArabic(value):(value||"الدولة غير معلنة في البيانات المنظمة");}
+function levelLabel(value){return radarCore.levelArabic?radarCore.levelArabic(value):(value||"المستوى غير معلن في البيانات المنظمة");}
+function fundingSummary(s){return radarCore.fundingArabic?radarCore.fundingArabic(s).summary:fundingLabel(s?.funding_type);}
 function renderNearest(){
   const box=$("nearestDeadlines"); if(!box||!scholarshipsLoaded)return;
   const items=allScholarships.map(s=>({s,cycle:firstCycle(s)})).filter(x=>x.cycle&&deadlineOf(x.cycle)&&deadlineOf(x.cycle).getTime()>=Date.now()).sort((a,b)=>deadlineOf(a.cycle)-deadlineOf(b.cycle)).slice(0,3);
   if(!items.length){box.replaceChildren(emptyState("لا مواعيد قادمة منشورة الآن","تصفح المنح لرؤية الدورات المتوقعة والمصادر الرسمية.","تصفح المنح","scholarships.html"));return;}
   box.replaceChildren(...items.map(({s,cycle})=>{
     const card=el("article","nearest-card");const confirmed=cycle.status==="confirmed";
-    card.append(el("span",`status ${confirmed?"confirmed":"expected"}`,confirmed?"موعد مؤكد":"موعد متوقع"),el("h3","",s.name||"منحة"),el("p","",[s.country,s.level,fundingLabel(s.funding_type)].filter(Boolean).join(" · ")),el("p","",`آخر موعد: ${dateFmt(cycle.closes_at_effective||cycle.closes_on)}`),el("p","",`آخر تحقق: ${dateFmt(cycle.last_verified)}`));
+    card.append(el("span",`status ${confirmed?"confirmed":"expected"}`,confirmed?"موعد مؤكد":"موعد متوقع"),el("h3","",s.name||"منحة"),el("p","",[countryLabel(s.country),levelLabel(s.level),fundingLabel(s.funding_type)].filter(Boolean).join(" · ")),el("p","",`آخر موعد: ${dateFmt(cycle.closes_at_effective||cycle.closes_on)}`),el("p","",`آخر تحقق: ${dateFmt(cycle.last_verified)}`));
     const a=el("a","btn btn-ghost detail-btn","عرض التفاصيل ←");a.href=`scholarship.html?id=${encodeURIComponent(s.id)}`;card.append(a);return card;
   }));
 }
@@ -229,7 +235,7 @@ function syncFilterInputs(){
 function populateFilterOptions(){
   const select=$("filterCountry");if(!select)return;const current=advancedFilters.country;
   const countries=[...new Set(allScholarships.map(s=>s.country).filter(Boolean))].sort((a,b)=>String(a).localeCompare(String(b),"ar"));
-  select.replaceChildren(new Option("كل الدول",""),...countries.map(c=>new Option(c,c)));select.value=countries.includes(current)?current:"";advancedFilters.country=select.value;
+  select.replaceChildren(new Option("كل الدول",""),...countries.map(c=>new Option(countryLabel(c),c)));select.value=countries.includes(current)?current:"";advancedFilters.country=select.value;
 }
 function matchesAdvanced(s,cycle){
   const f=advancedFilters;const level=normalized(s.level);const hay=normalized([s.name,s.provider,s.country,s.level,s.fields,s.funding_type,s.funding_coverage].filter(Boolean).join(" "));
@@ -237,20 +243,37 @@ function matchesAdvanced(s,cycle){
   if(f.degree==="master"&&!/master|ماجستير/.test(level))return false;
   if(f.degree==="phd"&&!/phd|doctor|دكتوراه/.test(level))return false;
   if(f.degree==="bachelor"&&!/bachelor|undergraduate|بكالوريوس/.test(level))return false;
-  if(f.field&&!normalized(`${s.fields||""} ${s.name||""}`).includes(normalized(f.field)))return false;
+  if(f.field&&!(radarCore.matchesSearchText?radarCore.matchesSearchText(`${s.fields||""} ${s.name||""} ${s.search_aliases||""}`,f.field):normalized(`${s.fields||""} ${s.name||""}`).includes(normalized(f.field))))return false;
   if(f.funding&&s.funding_type!==f.funding)return false;
-  if(f.language&&!hay.includes(normalized(f.language)))return false;
+  if(f.language&&!(radarCore.matchesSearchText?radarCore.matchesSearchText(hay,f.language):hay.includes(normalized(f.language))))return false;
   const deadline=deadlineOf(cycle);const days=deadline?(deadline.getTime()-Date.now())/864e5:null;
   if(f.status==="confirmed"&&cycle?.status!=="confirmed")return false;
   if(f.status==="expected"&&cycle?.status!=="expected")return false;
   if(f.status==="open"&&!(days!==null&&days>=0))return false;
   if(f.status==="closing"&&!(days!==null&&days>=0&&days<=90))return false;
-  if(f.fit&&compatibility(s,cycle).score<Number(f.fit))return false;
+  if(f.fit){const fitScore=compatibility(s,cycle).score;if(fitScore===null||fitScore<Number(f.fit))return false;}
   return true;
 }
 function clearAllFilters(){activeFilter="";advancedFilters={country:"",degree:"",field:"",funding:"",language:"",status:"",fit:""};if($("searchInput"))$("searchInput").value="";for(const chip of document.querySelectorAll(".chip[data-filter]")){const active=!(chip.dataset.filter||"");chip.classList.toggle("is-active",active);chip.setAttribute("aria-pressed",active?"true":"false");}syncFilterInputs();syncCatalogUrl();renderCards();}
 
 function compatibility(s, cycle) {
+  const readiness = radarCore.profileReadiness
+    ? radarCore.profileReadiness(profile)
+    : { completed: 0, sufficient: false, missing: ["ملفك الدراسي"], message: "أكمل ملفك لترى توافقك" };
+  if (!readiness.sufficient) {
+    return {
+      score: null,
+      needsProfile: true,
+      completed: readiness.completed,
+      missing: readiness.missing,
+      reasons: [
+        "لا نعرض نسبة توافق قبل وجود المستوى المستهدف والتخصص ومعلومتين إضافيتين على الأقل من ملفك.",
+        `الناقص الآن: ${readiness.missing.join("، ")}.`,
+        "التوافق بعد إكمال الملف مؤشر تنظيمي أولي، وليس احتمال قبول.",
+      ],
+      provisional: true,
+    };
+  }
   const reasons = [];
   let score = 0;
   const level = normalized(s.level);
@@ -261,9 +284,10 @@ function compatibility(s, cycle) {
   } else reasons.push("المستوى المعلن لا يطابق هدفك بوضوح (+0).");
 
   const field = normalized(profile.specialization);
-  const fields = normalized(`${s.fields || ""} ${s.name || ""}`);
+  const fields = `${s.fields || ""} ${s.name || ""} ${s.search_aliases || ""}`;
+  const normalizedFields = normalized(fields);
   if (!field) reasons.push("أضف تخصصك لقياس ملاءمة المجال.");
-  else if (fields.includes(field) || field.split(/\s+/).some((word) => word.length > 3 && fields.includes(word))) {
+  else if ((radarCore.matchesSearchText && radarCore.matchesSearchText(fields, profile.specialization)) || normalizedFields.includes(field) || field.split(/\s+/).some((word) => word.length > 3 && normalizedFields.includes(word))) {
     score += 25; reasons.push("تخصصك يظهر ضمن مجالات المنحة (+25).");
   } else reasons.push("لم يظهر تخصصك صراحة في مجالات المنحة (+0).");
 
@@ -281,11 +305,10 @@ function compatibility(s, cycle) {
   else if (s.funding_type === "partial") { score += 5; reasons.push("التمويل جزئي (+5)."); }
   else reasons.push("نوع التمويل غير مصنف بوضوح (+0).");
 
-  const completed = ["target_level", "specialization", "grade_pct", "english_level", "graduation_year", "age", "nationality"]
-    .filter((key) => profile[key] !== undefined && profile[key] !== null && profile[key] !== "").length;
+  const completed = readiness.completed;
   reasons.push(`اكتمال ملفك ${completed}/7؛ لا يضيف نقاطًا للتوافق، لكنه يجعل التقدير أدق.`);
   reasons.push("شروط مثل المعدل واللغة والعمر لا تُحسب رقميًا هنا لعدم نشر حدودها المنظمة؛ راجع شروط الأهلية والمصدر الرسمي.");
-  return { score: Math.min(100, Math.round(score / 90 * 100)), reasons, provisional: completed < 7 };
+  return { score: Math.min(100, Math.round(score / 90 * 100)), reasons, provisional: completed < 7, needsProfile: false, completed };
 }
 function eligibilityReasons(s) {
   const labels = { nationality: "الجنسية", graduation: "سنة التخرج", english: "الإنجليزية", grade_min: "الحد الأدنى للمعدل", age_max: "الحد الأقصى للعمر", specialization: "التخصص", advisory: "شرط إرشادي" };
@@ -339,7 +362,7 @@ async function loadScholarships() {
   }
   try {
     const [s, c, req, docs, rules] = await Promise.all([
-      sb.from("public_scholarships").select("id,slug,name,provider,country,level,fields,funding_type,funding_coverage,covers_tuition,covers_stipend,covers_housing,covers_insurance,covers_travel,official_url").order("name"),
+      sb.from("public_scholarships").select("id,slug,name,provider,country,level,fields,funding_type,funding_coverage,covers_tuition,covers_stipend,covers_housing,covers_insurance,covers_travel,search_aliases,public_notes,official_url").order("name"),
       sb.from("public_cycles").select("id,scholarship_id,status,closes_on,closes_at_effective,last_verified").order("closes_on"),
       sb.from("public_requirements").select("tag,name,lead_days,scope"),
       sb.from("public_scholarship_documents").select("scholarship_id,requirement_tag"),
@@ -402,7 +425,7 @@ function firstCycle(scholarship) {
 function renderCards() {
   const cards = $("cards");
   if (!cards || !scholarshipsLoaded) return;
-  const q = normalized($("searchInput")?.value || "");
+  const q = $("searchInput")?.value || "";
   const list = allScholarships.filter((s) => {
     const cycle = firstCycle(s);
     if (!matchesAdvanced(s,cycle)) return false;
@@ -414,13 +437,14 @@ function renderCards() {
       const days = ((parseDeadline(deadline)?.getTime() || NaN) - Date.now()) / 864e5;
       if (!Number.isFinite(days) || days < 0 || days > 90) return false;
     }
-    const hay = normalized([s.name, s.provider, s.country, s.level, s.fields, s.funding_type, s.funding_coverage]
-      .filter(Boolean).join(" "));
+    const hay = radarCore.scholarshipSearchText
+      ? radarCore.scholarshipSearchText(s)
+      : normalized([s.name, s.provider, s.country, s.level, s.fields, s.funding_type, s.funding_coverage].filter(Boolean).join(" "));
     const level = normalized(s.level);
     if (activeFilter === "__master" && !/master|ماجستير/.test(level)) return false;
     if (activeFilter === "__phd" && !/phd|doctor|دكتوراه/.test(level)) return false;
-    if (activeFilter && !activeFilter.startsWith("__") && !hay.includes(normalized(activeFilter))) return false;
-    return !q || hay.includes(q);
+    if (activeFilter && !activeFilter.startsWith("__") && !(radarCore.matchesSearchText ? radarCore.matchesSearchText(hay, activeFilter) : hay.includes(normalized(activeFilter)))) return false;
+    return !q || (radarCore.matchesScholarshipSearch ? radarCore.matchesScholarshipSearch(s, q) : hay.includes(normalized(q)));
   });
   const sortMode = $("sortSelect")?.value || "deadline";
   const openness = (s) => {
@@ -432,7 +456,7 @@ function renderCards() {
   list.sort((a, b) => {
     const group = openness(a) - openness(b);
     if (group) return group;
-    if (sortMode === "compatibility") return compatibility(b, firstCycle(b)).score - compatibility(a, firstCycle(a)).score;
+    if (sortMode === "compatibility") return (compatibility(b, firstCycle(b)).score ?? -1) - (compatibility(a, firstCycle(a)).score ?? -1);
     if (sortMode === "name") return String(a.name || "").localeCompare(String(b.name || ""), "ar");
     const da = deadlineOf(firstCycle(a))?.getTime() || Infinity;
     const db = deadlineOf(firstCycle(b))?.getTime() || Infinity;
@@ -440,7 +464,13 @@ function renderCards() {
   });
   renderFilterState(list.length);
   if (!list.length) {
-    if(allScholarships.length){const box=emptyState("ما لقيناش نتائج بهذه الاختيارات","جرّب تغيير الفلاتر أو البحث باسم مختلف.");const clear=el("button","btn btn-gold","مسح الفلاتر");clear.type="button";clear.addEventListener("click",clearAllFilters);box.append(document.createElement("br"),clear);cards.replaceChildren(box);}
+    if(allScholarships.length){
+      const readiness=radarCore.profileReadiness?radarCore.profileReadiness(profile):{sufficient:true};
+      const box=advancedFilters.fit&&!readiness.sufficient
+        ? emptyState("أكمل ملفك لترى توافقك","فلتر التوافق يحتاج المستوى والتخصص ومعلومتين إضافيتين على الأقل؛ قبلها لا نعرض نسبة أو نرتب بها.","أكمل ملفك","account.html#profile")
+        : emptyState("ما لقيناش نتائج بهذه الاختيارات","جرّب كلمة عربية أو إنجليزية مختلفة مثل زراعة أو ألمانيا أو ماجستير، أو غيّر الفلاتر.");
+      const clear=el("button","btn btn-ghost","مسح الفلاتر");clear.type="button";clear.addEventListener("click",clearAllFilters);box.append(document.createElement("br"),clear);cards.replaceChildren(box);
+    }
     else cards.replaceChildren(emptyState("لا توجد منح منشورة وموثقة بعد", "ننشر المنحة فقط بعد التحقق من مصدرها الرسمي. عد قريبًا."));
 
     renderCompare();
@@ -464,11 +494,11 @@ function renderScholarship(s) {
   const detailBtn = el("a", "btn btn-ghost detail-btn", "عرض تفاصيل المنحة ←");
   detailBtn.href = `scholarship.html?id=${encodeURIComponent(s.id)}`;
   article.append(detailBtn);
-  const meta = [s.provider, s.country, s.level, s.fields].filter(Boolean).join(" · ");
+  const meta = [s.provider, countryLabel(s.country), levelLabel(s.level), s.fields].filter(Boolean).join(" · ");
   if (meta) article.append(el("p", "meta", meta));
-  if (s.funding_coverage || s.funding_type) article.append(el("p", "", s.funding_coverage || s.funding_type));
+  article.append(el("p", "funding-summary", fundingSummary(s)));
 
-  const coverageLabels = [["الرسوم",s.covers_tuition],["المعيشة",s.covers_stipend],["السكن",s.covers_housing],["التأمين",s.covers_insurance],["السفر",s.covers_travel]]
+  const coverageLabels = [["الرسوم",s.covers_tuition],["الراتب/المعيشة",s.covers_stipend],["السكن",s.covers_housing],["التأمين",s.covers_insurance],["السفر",s.covers_travel]]
     .filter(([,v]) => v === "yes" || v === "partial" || v === true)
     .map(([label,v]) => v === "partial" ? `${label} جزئيًا` : label);
   if (coverageLabels.length) {
@@ -478,15 +508,24 @@ function renderScholarship(s) {
   }
 
   const match = compatibility(s, cycle);
-  const box = el("div", "compatibility");
+  const box = el("div", `compatibility${match.needsProfile ? " compatibility-empty" : ""}`);
   const head = el("div", "compatibility-head");
-  head.append(el("strong", "", "توافق أولي من بيانات ملفك"), el("span", "compatibility-score", `${match.score}%`));
-  const meter = el("div", "meter"); meter.setAttribute("role", "progressbar"); meter.setAttribute("aria-label", "درجة التوافق المبدئي"); meter.setAttribute("aria-valuemin", "0"); meter.setAttribute("aria-valuemax", "100"); meter.setAttribute("aria-valuenow", String(match.score)); const fill = el("i"); fill.style.width = `${match.score}%`; meter.append(fill);
   const reasons = el("ul", "reason-list");
   for (const reason of match.reasons) reasons.append(el("li", "", reason));
   const reasonBox = el("details", "compat-reasons why-not-fit");
-  reasonBox.append(el("summary", "", "لماذا لم تتوافق معي؟"), reasons);
-  box.append(head, meter, el("small", "", "توافق أولي فقط؛ أهلية التقديم تحددها الجهة المانحة، وليس احتمال قبول."), reasonBox);
+  reasonBox.append(el("summary", "", match.needsProfile ? "ما الناقص في ملفي؟" : "لماذا هذا التوافق؟"), reasons);
+  if (match.needsProfile || match.score === null) {
+    head.append(el("strong", "", "أكمل ملفك لترى توافقك"));
+    const cta = el("a", "btn btn-gold profile-cta-link", "أكمل ملفك");
+    cta.href = "account.html#profile";
+    box.append(head,
+      el("small", "", `ملفك مكتمل ${match.completed}/7. لا نعرض نسبة مضللة قبل المستوى والتخصص ومعلومتين إضافيتين على الأقل.`),
+      cta, reasonBox);
+  } else {
+    head.append(el("strong", "", "توافق أولي من بيانات ملفك"), el("span", "compatibility-score", `${match.score}%`));
+    const meter = el("div", "meter"); meter.setAttribute("role", "progressbar"); meter.setAttribute("aria-label", "درجة التوافق المبدئي"); meter.setAttribute("aria-valuemin", "0"); meter.setAttribute("aria-valuemax", "100"); meter.setAttribute("aria-valuenow", String(match.score)); const fill = el("i"); fill.style.width = `${match.score}%`; meter.append(fill);
+    box.append(head, meter, el("small", "", "توافق أولي فقط؛ أهلية التقديم تحددها الجهة المانحة، وليس احتمال قبول."), reasonBox);
+  }
   article.append(box);
 
   const deadline = el("div", "deadline");
@@ -520,7 +559,7 @@ function renderScholarship(s) {
       const check = document.createElement("input"); check.type = "checkbox"; check.checked = docDone(tag); check.dataset.documentCheck = tag;
       const guide = (window.REQUIREMENT_GUIDES||{})[tag]; const text = el("span", "", guide ? `${guide.name} · ${req.name}` : (req.name || tag));
       const due = deadlineOf(cycle) ? new Date(deadlineOf(cycle).getTime() - Number(req.lead_days || 0) * 864e5) : null;
-      text.append(el("small", "", `ابدأ قبل الموعد بـ${req.lead_days || 0} يوم${due ? ` · تاريخ مقترح: ${dateFmt(due)}` : ""} · علامة الجاهزية محفوظة على هذا الجهاز وقد تُزامَن عند تفعيل المزامنة؛ راجع صلاحية المستند لكل منحة`));
+      text.append(el("small", "", `ابدأ قبل الموعد بـ${req.lead_days || 0} يوم${due ? ` · تاريخ مقترح: ${dateFmt(due)}` : ""} · علامة الجاهزية تُحفظ على هذا الجهاز، وتُزامَن مع حسابك عند تسجيل الدخول؛ راجع صلاحية المستند لكل منحة`));
       label.append(check, text); item.append(label); list.append(item);
     }
     docsBox.append(list);
@@ -725,7 +764,7 @@ async function loadPipeline() {
             label.append(check, text); item.append(label);
             const timing = el("details", "doc-timing");
             timing.append(el("summary", "", "التوقيت والتفاصيل"),
-              el("small", "", `ابدأ قبل الموعد بـ${req.lead_days || 0} يوم${due ? ` · تاريخ مقترح: ${dateFmt(due)}` : ""} · علامة الجاهزية محفوظة على هذا الجهاز وقد تُزامَن عند تفعيل المزامنة؛ راجع صلاحية المستند لكل منحة`));
+              el("small", "", `ابدأ قبل الموعد بـ${req.lead_days || 0} يوم${due ? ` · تاريخ مقترح: ${dateFmt(due)}` : ""} · علامة الجاهزية تُحفظ على هذا الجهاز، وتُزامَن مع حسابك عند تسجيل الدخول؛ راجع صلاحية المستند لكل منحة`));
             item.append(timing); list.append(item);
           }
           prep.append(list);
@@ -807,7 +846,7 @@ async function loadProfile() {
       .eq("user_id", requestedUserId).maybeSingle();
     if ((user?.id || null) !== requestedUserId) return;
     if (error) {
-      // SQL 06 not live yet: keep the honest device-only fallback for
+      // If server columns are unavailable, keep the honest device-only fallback for
       // age/nationality while still loading the pre-06 profile columns.
       const fallback = await sb.from("profiles")
         .select("grade_pct,english_level,graduation_year,specialization,target_level")
@@ -894,13 +933,13 @@ async function handleProfileSubmit(event) {
       profileAgeNationalityStorage = "server";
       msg.textContent = "حُفظ ملفك في حسابك، بما فيه العمر والجنسية.";
     } else {
-      // SQL 06 not live / column grant missing: save the old profile fields
+      // Server-column fallback: save the older profile fields
       // and label age/nationality as device-only instead of claiming sync.
       const fallback = await sb.from("profiles").upsert(baseProfile, { onConflict: "user_id" }).select("user_id");
       profileAgeNationalityStorage = "device";
       msg.textContent = fallback.error || fallback.data?.length !== 1
         ? "حُفظ العمر والجنسية على الجهاز، لكن تعذر حفظ ملف الحساب الآن."
-        : "حُفظ ملف الحساب. العمر والجنسية على هذا الجهاز فقط حتى يُفعَّل حفظهما على الخادم.";
+        : "حُفظت بيانات الملف الأساسية. تعذر تأكيد حفظ العمر والجنسية في الحساب الآن، فبقيا على هذا الجهاز مؤقتًا.";
       console.debug("age/nationality server sync unavailable", error?.message || "no row returned");
     }
   }
@@ -928,8 +967,8 @@ function renderAuth() {
   const onboarding=$("onboarding"); if(onboarding){const dismissed=readScoped("radar-onboarding-dismissed",false,v=>v===true);onboarding.classList.toggle("hidden",!user||dismissed);}
   const heroCta = $("heroAuthCta");
   if (heroCta) {
-    heroCta.textContent = user ? "✓ تم تسجيل دخولك — اذهب إلى قائمتي" : "أنشئ حسابك مجانًا";
-    heroCta.href = user ? "pipeline.html" : "account.html";
+    heroCta.textContent = user ? "✓ تم تسجيل دخولك — اذهب إلى قائمتي" : "أكمل ملفك لترى توافقك";
+    heroCta.href = user ? "pipeline.html" : "account.html#profile";
   }
   if (user) hideCheckEmail();
   else if (PAGE === "pipeline" || PAGE === "calendar") {
@@ -1139,7 +1178,7 @@ async function touchMyActivity() {
   if (readScoped("radar-activity-touch", "", (v) => typeof v === "string" ? v : "") === today) return;
   const { error } = await sb.rpc("touch_my_activity");
   if (!user || user.id !== uid) return;
-  if (error) { console.debug("activity touch unavailable until SQL 06", error.message); return; }
+  if (error) { console.debug("activity touch unavailable", error.message); return; }
   writeLocal(scopedKey("radar-activity-touch"), today);
 }
 
@@ -1182,7 +1221,7 @@ async function handleExportData() {
       age_recorded_on: serverProfile.age_recorded_on ?? null,
       nationality: serverProfile.nationality ?? localProfile.nationality ?? "",
       storage: ("age_years" in serverProfile || "nationality" in serverProfile)
-        ? "server_profile" : "device_only_until_sql_06",
+        ? "server_profile" : "device_only_fallback",
     };
     const payload = {
       exported_at: new Date().toISOString(),
@@ -1234,7 +1273,7 @@ async function handleDeleteAccount() {
   const { error } = await sb.rpc("delete_my_account");
   if (error) {
     console.error(error);
-    accountToolsMessage("حذف الحساب الذاتي غير مفعّل في قاعدة البيانات بعد. لم يُحذف حسابك؛ تواصل مع إدارة النسخة التجريبية لطلب الحذف.");
+    accountToolsMessage("تعذر تنفيذ حذف الحساب الآن، ولم يُحذف حسابك. حاول مرة أخرى أو تواصل مع إدارة النسخة التجريبية.");
     return;
   }
   try {

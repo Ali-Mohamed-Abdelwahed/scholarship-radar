@@ -890,3 +890,37 @@ body.modal-open{overflow:hidden}
 .owner-qr{display:block;width:min(260px,100%);height:auto;background:#fff;border:1px solid var(--line);border-radius:16px;padding:12px;margin:14px 0}
 @media(max-width:900px){.owner-summary{grid-template-columns:repeat(2,minmax(0,1fr))}.owner-inline-form{grid-template-columns:1fr 1fr}}
 @media(max-width:640px){.owner-summary,.owner-inline-form,.owner-change-form{grid-template-columns:1fr}.owner-stat{padding:16px}.owner-stat-value{font-size:26px}.owner-filter{width:100%}.owner-toolbar .btn{width:100%}}
+
+/* Alpha closeout 2026-12-25: profile-first, Arabic search/funding, about */
+.profile-first{display:flex;justify-content:space-between;align-items:center;gap:18px;flex-wrap:wrap;margin:18px 0;padding:22px}
+.profile-first h1{font-size:clamp(24px,4vw,34px);line-height:1.45;margin:4px 0}
+.profile-first p{color:var(--muted);line-height:1.85;max-width:760px;margin:6px 0}
+.profile-first .btn,.profile-cta-link{min-height:48px;display:inline-flex;align-items:center;justify-content:center;text-align:center}
+.about-radar{margin:34px 0;padding:26px}
+.about-radar h2{font-size:clamp(23px,3.5vw,32px);line-height:1.5;margin:4px 0 10px}
+.about-radar p{color:var(--muted);line-height:1.9;max-width:860px}
+.waitlist-note{border:1px dashed var(--gold);background:#fffaf0;border-radius:16px;padding:14px 16px;color:var(--ink)!important}
+.compatibility-empty{display:grid;gap:10px;background:#fffaf0;border-color:#ead9ae}
+.compatibility-empty small{line-height:1.75;color:var(--muted)}
+.compatibility-empty .profile-cta-link{justify-self:start}
+.funding-summary{font-weight:700;color:var(--forest);line-height:1.8;overflow-wrap:anywhere}
+.funding-chip{white-space:normal;line-height:1.65;text-align:start;overflow-wrap:anywhere}
+.compare-value span,.compare-table td{overflow-wrap:anywhere}
+@media(max-width:700px){
+  .profile-first,.about-radar{padding:18px}
+  .profile-first .btn{width:100%}
+  .hero-cta{flex-wrap:wrap}
+  .hero-cta .btn{flex:1 1 150px;min-height:52px}
+  .compatibility-empty .profile-cta-link{width:100%}
+}
+@media(max-width:380px){
+  .profile-first h1{font-size:24px}
+  .hero-cta{flex-direction:column}
+  .hero-cta .btn{width:100%;flex-basis:auto}
+  .about-radar,.profile-first{padding:16px}
+}
+.funding-details{margin:14px 0;padding:20px}
+.funding-list{display:grid;grid-template-columns:minmax(150px,.7fr) 1.3fr;gap:9px 16px;margin:12px 0}
+.funding-list dt{font-weight:800;color:var(--forest)}
+.funding-list dd{margin:0;color:var(--muted);line-height:1.75;overflow-wrap:anywhere}
+@media(max-width:520px){.funding-list{grid-template-columns:1fr;gap:3px}.funding-list dd{margin-bottom:8px}}

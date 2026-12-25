@@ -33,6 +33,7 @@
   <a class="brand" href="index.html" aria-label="رادار المنح — الرئيسية"><span class="brand-mark" aria-hidden="true"><i></i></span><span>رادار المنح<small>Scholarship Radar</small></span></a>
   <nav aria-label="التنقل الرئيسي">
     <a data-nav="scholarships" href="scholarships.html">المنح</a>
+    <a href="#about">من نحن</a>
     <a href="#how">كيف يعمل؟</a>
     <a data-nav="pipeline" href="pipeline.html">قائمتي</a>
     <a data-nav="overview" href="overview.html">رؤية عامة</a>
@@ -50,10 +51,10 @@
     <div class="hero-copy">
       <p class="badge"><span class="pulse" aria-hidden="true"></span> نسخة تجريبية محدودة · حتى 50 مستخدمًا</p>
       <h1>الوضوح هو <em>ميزتك</em>.<br>منحتك، مصدرها، وخطوتك التالية.</h1>
-      <p class="lead">منح موثقة بالمصدر الرسمي وتاريخ آخر تحقق عند نشره، مرتبة لتختار وتتابع خطوتك التالية بلا لخبطة.</p>
+      <p class="lead">ابدأ بملفك الدراسي لترى توافقك الأولي، ثم قارن منحًا موثقة بالمصدر الرسمي وتاريخ آخر تحقق وتابع خطوتك التالية بلا لخبطة.</p>
       <form class="hero-search" id="heroSearch" role="search">
         <label class="sr-only" for="searchInput">ابحث عن منحة</label>
-        <input id="searchInput" type="search" placeholder="ابحث عن منحة أو دولة…" autocomplete="off">
+        <input id="searchInput" type="search" placeholder="ابحث بالعربية: زراعة، ألمانيا، ماجستير…" autocomplete="off">
         <button class="btn btn-gold" type="submit">ابحث</button>
       </form>
       <div class="chips" aria-label="فلاتر سريعة">
@@ -64,9 +65,10 @@
         <button type="button" class="chip" data-filter="__confirmed">موعد مؤكد</button>
       </div>
       <div class="hero-cta">
-        <a class="btn btn-gold" href="scholarships.html">استكشف المنح</a>
-        <a class="btn btn-ghost" id="heroAuthCta" href="account.html">أنشئ حسابك بالدعوة</a>
+        <a class="btn btn-gold" id="heroAuthCta" href="account.html#profile">أكمل ملفك لترى توافقك</a>
+        <a class="btn btn-ghost" href="scholarships.html">استكشف المنح</a>
       </div>
+      <p class="fineprint">تقدر تكمل ملفك كزائر على جهازك. إنشاء الحساب في Alpha بالدعوة فقط، وقائمة الانتظار بالبريد لم تُفعّل بعد.</p>
       <p class="fineprint">تحقق دائمًا من المصدر الرسمي؛ المعلومات لا تضمن القبول.</p>
     </div>
     <div class="radar" aria-hidden="true">
@@ -90,17 +92,25 @@
 
   <section id="how" class="how" aria-labelledby="how-title">
     <p class="eyebrow">كيف يعمل الرادار؟</p>
-    <h2 id="how-title">ثلاث خطوات من الاكتشاف إلى التقديم</h2>
+    <h2 id="how-title">ثلاث خطوات تبدأ من ملفك</h2>
     <ol class="steps">
-      <li><span class="step-num">1</span><h3>اكتشف</h3><p>تصفّح منحًا موثقة بالمصدر الرسمي، مع التغطية والموعد وحالة التأكد.</p></li>
-      <li><span class="step-num">2</span><h3>تابع</h3><p>أضف المنحة إلى قائمتك الخاصة، خاصة بحسابك.</p></li>
-      <li><span class="step-num">3</span><h3>جهّز</h3><p>تابع مرحلتك وخطوتك التالية وموعدها حتى تُكمل التقديم في وقته.</p></li>
+      <li><span class="step-num">1</span><h3>أكمل ملفك</h3><p>المستوى والتخصص ومعلومتان إضافيتان على الأقل؛ قبلها لا نعرض نسبة توافق مضللة.</p></li>
+      <li><span class="step-num">2</span><h3>شوف توافقك وقارن</h3><p>راجع سبب التوافق الأولي، والتمويل بالعربية، والموعد المؤكد أو المتوقع والمصدر الرسمي.</p></li>
+      <li><span class="step-num">3</span><h3>تابع وجهّز</h3><p>أضف المنحة إلى قائمتك الخاصة وتابع مستنداتك وخطوتك التالية حتى التقديم.</p></li>
     </ol>
   </section>
 
   <section class="profile-cta card" aria-label="ملفك الدراسي">
-    <div><h2>خصّص ملفك الدراسي</h2><p>املأ ما تعرفه فقط لتعرف مدى توافقك مع كل منحة، ويمكنك تعديله في أي وقت.</p></div>
-    <a class="btn btn-gold" href="account.html">عدّل ملفك</a>
+    <div><h2>أكمل ملفك لترى توافقك</h2><p>المستوى المستهدف والتخصص ومعلومتان إضافيتان على الأقل. التوافق مؤشر تنظيمي أولي، وليس احتمال قبول.</p></div>
+    <a class="btn btn-gold" href="account.html#profile">أكمل ملفك</a>
+  </section>
+
+  <section id="about" class="about-radar card" aria-labelledby="about-title">
+    <p class="eyebrow">من نحن</p>
+    <h2 id="about-title">أداة تنظيم وتنبيه، لا وعد قبول</h2>
+    <p>رادار المنح يساعد الطالب في مصر يلاقي المنحة من مصدرها الرسمي، يفهم المؤكد من المتوقع، يقارن التمويل والمستندات، ويتابع خطوته التالية في مكان واحد.</p>
+    <p>لسنا جهة مانحة ولا مكتب تقديم، ولا نضمن قبولًا أو تمويلًا، ولسنا حاسبة أسعار. القرار والشروط النهائية دائمًا عند الجهة المانحة.</p>
+    <p class="waitlist-note"><strong>معكش كود دعوة؟</strong> تقدر تتصفح وتكمل ملفك كزائر الآن. قائمة الانتظار بالبريد لم تُفعّل بعد؛ لن نجمع بريدك قبل وجود حفظ آمن وسياسة احتفاظ وإلغاء واضحة.</p>
   </section>
 
   <section class="closing" aria-labelledby="closing-title">
@@ -113,12 +123,13 @@
 <footer>
   <span class="brand-mark small" aria-hidden="true"><i></i></span>
   <p>رادار المنح · نسخة تجريبية محدودة · تحقق دائمًا من المصدر الرسمي قبل التقديم.</p>
-  <nav class="footer-info" aria-label="روابط معلومات"><a href="index.html#how">كيف يعمل؟</a><a href="overview.html">رؤية عامة</a><a href="terms.html">الشروط</a><a href="privacy.html">الخصوصية</a></nav>
+  <nav class="footer-info" aria-label="روابط معلومات"><a href="index.html#about">من نحن</a><a href="index.html#how">كيف يعمل؟</a><a href="overview.html">رؤية عامة</a><a href="terms.html">الشروط</a><a href="privacy.html">الخصوصية</a></nav>
 </footer>
 <nav class="bottom-nav" aria-label="تنقل سريع">
   <a data-nav="home" href="index.html">الرئيسية</a><a data-nav="scholarships" href="scholarships.html">المنح</a><a data-nav="pipeline" href="pipeline.html">قائمتي</a><a data-nav="calendar" href="calendar.html">التقويم</a><a data-nav="compare" href="compare.html">المقارنة</a></nav>
 <script src="guides.js"></script>
 <script src="shell.js"></script>
+<script src="radar-core.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

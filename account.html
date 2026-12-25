@@ -44,11 +44,11 @@
   <div id="authBox" class="auth-chip"></div>
 </header>
 <main id="main" class="wrap page-wrap" tabindex="-1">
-<p id="returnNotice" class="msg hidden" role="status"></p><section class="account-zone" aria-labelledby="account-title"><p class="eyebrow">حسابك وملفك</p><h1 class="page-title" id="account-title">حسابي وملفي الدراسي</h1><p class="section-note">ملف التوافق أولًا، ثم حسابك، في مكان مستقل داخل الموقع.</p>  <section id="onboarding" class="card onboarding hidden" aria-labelledby="onboarding-title"><div class="onboarding-head"><div><p class="eyebrow">بداية سريعة</p><h2 id="onboarding-title">ثلاث خطوات وتبدأ</h2></div><button type="button" id="skipOnboarding" class="btn btn-ghost">تخطي</button></div><ol class="onboarding-steps"><li><strong>1. ملفك الدراسي</strong><span>املأ ما تعرفه فقط لحساب توافق أولي.</span><a href="#profile">أكمل ملفك</a></li><li><strong>2. اختر منحة</strong><span>تصفح المنح واختر واحدة تستحق المتابعة.</span><a href="scholarships.html">تصفح المنح</a></li><li><strong>3. خطوتك التالية</strong><span>تابع مرحلتك ومستنداتك من قائمتك.</span><a href="pipeline.html">افتح قائمتي</a></li></ol><p class="fineprint">يمكنك تخطيها الآن؛ خطواتها موجودة أيضًا في ملفك وصفحتي المنح وقائمتي. حقول الملف، بما فيها العمر والجنسية عند تفعيل حفظ الخادم، محفوظة في حسابك؛ وقبل التفعيل يبقى العمر والجنسية على الجهاز فقط.</p></section><section id="profile" class="card profile" aria-labelledby="profile-title">
+<p id="returnNotice" class="msg hidden" role="status"></p><section class="account-zone" aria-labelledby="account-title"><p class="eyebrow">حسابك وملفك</p><h1 class="page-title" id="account-title">حسابي وملفي الدراسي</h1><p class="section-note">ملف التوافق أولًا، ثم حسابك، في مكان مستقل داخل الموقع.</p>  <section id="onboarding" class="card onboarding hidden" aria-labelledby="onboarding-title"><div class="onboarding-head"><div><p class="eyebrow">بداية سريعة</p><h2 id="onboarding-title">ثلاث خطوات وتبدأ</h2></div><button type="button" id="skipOnboarding" class="btn btn-ghost">تخطي</button></div><ol class="onboarding-steps"><li><strong>1. ملفك الدراسي</strong><span>املأ ما تعرفه فقط لحساب توافق أولي.</span><a href="#profile">أكمل ملفك</a></li><li><strong>2. اختر منحة</strong><span>تصفح المنح واختر واحدة تستحق المتابعة.</span><a href="scholarships.html">تصفح المنح</a></li><li><strong>3. خطوتك التالية</strong><span>تابع مرحلتك ومستنداتك من قائمتك.</span><a href="pipeline.html">افتح قائمتي</a></li></ol><p class="fineprint">يمكنك تخطيها الآن؛ خطواتها موجودة أيضًا في ملفك وصفحتي المنح وقائمتي. كزائر يُحفظ ملفك على جهازك. عند تسجيل الدخول تُحفظ حقول الملف في حسابك، بما فيها العمر والجنسية، وستوضح رسالة الحفظ أي تعذر مؤقت.</p></section><section id="profile" class="card profile" aria-labelledby="profile-title">
     <p class="eyebrow">ملف التوافق</p>
     <h2 id="profile-title">عرّفنا بنفسك لنحسب توافق كل منحة</h2>
-    <p>املأ ما تعرفه فقط، ويمكنك تعديله في أي وقت. لا توجد إجابات خاطئة، وكل معلومة تضيفها تجعل ترتيب المنح أدق لك.</p>
-    <p>درجة التوافق مؤشر تنظيمي يشرح ملاءمة المنحة لملفك والوقت المتاح، وليست احتمال قبول. عند تسجيل الدخول تُحفظ النسبة والتخصص والمستوى والإنجليزية وسنة التخرج في حسابك، ويُحفظ العمر والجنسية في حسابك بعد تفعيل SQL 06؛ وقبل التفعيل يبقيان على جهازك فقط وستوضح رسالة الحفظ ذلك.</p>
+    <p>أكمل ملفك لترى توافقك: نحتاج المستوى المستهدف والتخصص ومعلومتين إضافيتين على الأقل قبل عرض أي نسبة. قبلها نعرض المنح بلا درجة مضللة.</p>
+    <p>درجة التوافق مؤشر تنظيمي يشرح ملاءمة المنحة لملفك والوقت المتاح، وليست احتمال قبول. كزائر يُحفظ الملف على جهازك؛ وعند تسجيل الدخول تُحفظ حقوله في حسابك، بما فيها العمر والجنسية، وستوضح رسالة الحفظ أي تعذر مؤقت.</p>
     <form id="profileForm" method="post">
       <div class="form-grid">
         <label for="profileLevel">المستوى المستهدف
@@ -70,10 +70,10 @@
         <label for="profileGraduation">سنة التخرج
           <input id="profileGraduation" name="graduation_year" type="number" min="2024" max="2035" inputmode="numeric" placeholder="2027">
         </label>
-        <label for="profileAge">العمر الحالي <small>(في حسابك بعد تفعيل الخادم؛ قبله على الجهاز فقط)</small>
+        <label for="profileAge">العمر الحالي <small>(يُحفظ في حسابك عند تسجيل الدخول؛ كزائر على جهازك)</small>
           <input id="profileAge" name="age" type="number" min="18" max="100" inputmode="numeric" placeholder="21">
         </label>
-        <label for="profileNationality">الجنسية <small>(في حسابك بعد تفعيل الخادم؛ قبلها على الجهاز فقط)</small>
+        <label for="profileNationality">الجنسية <small>(تُحفظ في حسابك عند تسجيل الدخول؛ كزائر على جهازك)</small>
           <input id="profileNationality" name="nationality" type="text" maxlength="80" autocomplete="country-name" placeholder="مصر">
         </label>
       </div>
@@ -93,7 +93,8 @@
       <ul class="auth-points">
         <li>تأكيد بالبريد قبل أول دخول</li>
         <li>قائمة خاصة بحسابك</li>
-        <li>إلغاء المتابعة حقك، وحذف الحساب حسب المسار المتاح</li>
+        <li>إلغاء المتابعة حقك، وحذف الحساب من أدوات الحساب بعد تسجيل الدخول</li>
+        <li>معكش كود دعوة؟ أكمل ملفك كزائر؛ قائمة الانتظار بالبريد لم تُفعّل بعد ولن نجمع بريدك قبل سياسة احتفاظ وإلغاء واضحة</li>
       </ul>
     </div>
     <div class="card auth-card">
@@ -144,15 +145,16 @@
 <p>غيّر كلمة السر، أو سجّل الخروج من كل الجلسات، أو نزّل نسخة من بياناتك. حذف الحساب نهائي ويحتاج تأكيدًا صريحًا.</p>
 <form id="changePasswordForm"><label for="changePassword">كلمة سر جديدة<input id="changePassword" type="password" required minlength="10" autocomplete="new-password" dir="ltr" placeholder="10 أحرف على الأقل"></label><div class="row"><button class="btn btn-gold" type="submit">تغيير كلمة السر</button></div></form>
 <div class="row account-tool-actions"><button type="button" id="logoutAll" class="btn btn-ghost">تسجيل الخروج من كل الجلسات</button><button type="button" id="exportData" class="btn btn-ghost">تنزيل بياناتي JSON</button></div>
-<details class="danger-zone"><summary>حذف الحساب نهائيًا</summary><p>سيُحذف حسابك وبياناتك المرتبطة به إن فعّلت قاعدة البيانات الحذف الذاتي. اكتب DELETE للتأكيد.</p><label for="deleteConfirm">تأكيد الحذف<input id="deleteConfirm" type="text" autocomplete="off" dir="ltr" placeholder="DELETE"></label><button type="button" id="deleteAccount" class="btn danger-btn">حذف حسابي نهائيًا</button></details>
+<details class="danger-zone"><summary>حذف الحساب نهائيًا</summary><p>حذف الحساب نهائي ويشمل بياناتك المرتبطة به وفق سياسة الخصوصية. اكتب DELETE للتأكيد؛ لو تعذر التنفيذ سنوضح ذلك ولن ندّعي أن الحساب حُذف.</p><label for="deleteConfirm">تأكيد الحذف<input id="deleteConfirm" type="text" autocomplete="off" dir="ltr" placeholder="DELETE"></label><button type="button" id="deleteAccount" class="btn danger-btn">حذف حسابي نهائيًا</button></details>
 <p id="accountToolsMsg" class="msg" role="status" aria-live="polite"></p>
 </section></section>
 </main>
-<footer><span class="brand-mark small" aria-hidden="true"><i></i></span><p>رادار المنح · نسخة تجريبية محدودة · تحقق دائمًا من المصدر الرسمي قبل التقديم.</p><nav class="footer-info" aria-label="روابط معلومات"><a href="index.html#how">كيف يعمل؟</a><a href="overview.html">رؤية عامة</a><a href="terms.html">الشروط</a><a href="privacy.html">الخصوصية</a></nav></footer>
+<footer><span class="brand-mark small" aria-hidden="true"><i></i></span><p>رادار المنح · نسخة تجريبية محدودة · تحقق دائمًا من المصدر الرسمي قبل التقديم.</p><nav class="footer-info" aria-label="روابط معلومات"><a href="index.html#about">من نحن</a><a href="index.html#how">كيف يعمل؟</a><a href="overview.html">رؤية عامة</a><a href="terms.html">الشروط</a><a href="privacy.html">الخصوصية</a></nav></footer>
 <nav class="bottom-nav" aria-label="تنقل سريع">
   <a data-nav="home" href="index.html">الرئيسية</a><a data-nav="scholarships" href="scholarships.html">المنح</a><a data-nav="pipeline" href="pipeline.html">قائمتي</a><a data-nav="calendar" href="calendar.html">التقويم</a><a data-nav="compare" href="compare.html">المقارنة</a></nav>
 <script src="guides.js"></script>
 <script src="shell.js"></script>
+<script src="radar-core.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
