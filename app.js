@@ -2676,6 +2676,10 @@ async function handleLogoutAll() {
     accountToolsMessage("تعذر تسجيل الخروج من كل الجلسات الآن. تحقق من اتصالك وحاول مرة أخرى.");
   } finally { if (button?.isConnected) button.disabled = false; }
 }
+async function settleExportQuery(query) {
+  try { return await query; }
+  catch (error) { return { data: null, error }; }
+}
 async function handleExportData() {
   if (!sb || !user) return;
   const button = $("exportData");
@@ -2684,13 +2688,13 @@ async function handleExportData() {
   accountToolsMessage("جارٍ تجهيز نسخة بياناتك…");
   try {
     const [profileRes, pipelineRes, reportsRes, checklistRes, notesRes, compareRes, consentRes] = await Promise.all([
-      sb.from("profiles").select("*").eq("user_id", user.id),
-      sb.from("pipeline").select("*").eq("user_id", user.id),
-      sb.from("reports").select("*").eq("user_id", user.id),
-      sb.from("checklist").select("*").eq("user_id", user.id),
-      sb.from("scholarship_notes").select("*").eq("user_id", user.id),
-      sb.from("compare_selection").select("*").eq("user_id", user.id),
-      sb.from("consent_events").select("id,purpose,policy_version,action,created_at").eq("user_id", user.id).order("created_at", { ascending: true }),
+      settleExportQuery(sb.from("profiles").select("*").eq("user_id", user.id)),
+      settleExportQuery(sb.from("pipeline").select("*").eq("user_id", user.id)),
+      settleExportQuery(sb.from("reports").select("*").eq("user_id", user.id)),
+      settleExportQuery(sb.from("checklist").select("*").eq("user_id", user.id)),
+      settleExportQuery(sb.from("scholarship_notes").select("*").eq("user_id", user.id)),
+      settleExportQuery(sb.from("compare_selection").select("*").eq("user_id", user.id)),
+      settleExportQuery(sb.from("consent_events").select("id,purpose,policy_version,action,created_at").eq("user_id", user.id).order("created_at", { ascending: true })),
     ]);
     const failed = [profileRes, pipelineRes, reportsRes].find((r) => r.error);
     if (failed) throw failed.error;
@@ -2703,6 +2707,12 @@ async function handleExportData() {
       storage: ("age_years" in serverProfile || "nationality" in serverProfile)
         ? "server_profile" : "device_only_fallback",
     };
+    const unavailable = [
+      ...(checklistRes.error ? ["checklist"] : []),
+      ...(notesRes.error ? ["scholarship_notes"] : []),
+      ...(compareRes.error ? ["compare_selection"] : []),
+      ...(consentRes.error ? ["consent_events"] : []),
+    ];
     const payload = {
       exported_at: new Date().toISOString(),
       account: { id: user.id, email: user.email },
@@ -2715,12 +2725,7 @@ async function handleExportData() {
         scholarship_notes: notesRes.error ? [] : (notesRes.data || []),
         compare_selection: compareRes.error ? [] : (compareRes.data || []),
         consent_events: consentRes.error ? [] : (consentRes.data || []),
-        unavailable: [
-          ...(checklistRes.error ? ["checklist"] : []),
-          ...(notesRes.error ? ["scholarship_notes"] : []),
-          ...(compareRes.error ? ["compare_selection"] : []),
-          ...(consentRes.error ? ["consent_events"] : []),
-        ],
+        unavailable,
       },
       device_only: {
         profile_local: readScoped("radar-profile-local", {}, plainObject),
@@ -2740,7 +2745,9 @@ async function handleExportData() {
     a.href = url; a.download = "scholarship-radar-my-data.json";
     document.body.append(a); a.click(); a.remove();
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-    accountToolsMessage("نزّلت نسخة بياناتك JSON.");
+    accountToolsMessage(unavailable.length
+      ? "نزّلت نسخة بياناتك JSON، وبعض الأقسام الاختيارية غير متاحة الآن ومذكورة داخل الملف."
+      : "نزّلت نسخة بياناتك JSON.");
   } catch (error) {
     console.error(error);
     accountToolsMessage("تعذر تصدير البيانات الآن.");
