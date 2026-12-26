@@ -770,7 +770,7 @@
         },
         confirmedConflicts: factComponents.filter((item) => item.category === "eligibility" && item.factStatus === "confirmed" && item.status === "conflict").length,
         unknownComponents: factComponents.filter((item) => item.status === "unknown").length,
-        sourceCheckedAt: facts.map((fact) => fact.source_checked_at).sort().at(-1) || "",
+        sourceCheckedAt: facts.map((fact) => fact.source_checked_at).sort().slice(-1)[0] || "",
       },
       summary: [
         eligibilityStatus === "conflict" ? "الأهلية الصريحة: يوجد تعارض منظم يحتاج مراجعة قبل الاعتماد على المنحة." :
@@ -780,7 +780,7 @@
           `ملاءمة التفضيلات: ${preferenceScore}% من البنود المعروفة فقط، وتغطية الحساب ${preferenceCoverage}%.`,
         readinessScore === null ? "جاهزية المستندات: لم تحدد حالة المستندات المطلوبة بعد." :
           `جاهزية المستندات: ${readinessScore}% من ${knownDocs} مستندًا حددت حالته، وتغطية القائمة ${readinessCoverage}%.`,
-        facts.length ? `الحقائق المنظمة: ${facts.length} حقيقة (${facts.filter((fact) => fact.status === "confirmed").length} مؤكدة، ${facts.filter((fact) => fact.status === "expected").length} متوقعة، ${facts.filter((fact) => fact.status === "unknown").length} غير محسومة، ${facts.filter((fact) => fact.status === "conflict").length} متعارضة في المصدر)، آخر فحص ${facts.map((fact) => fact.source_checked_at).sort().at(-1)}.` :
+        facts.length ? `الحقائق المنظمة: ${facts.length} حقيقة (${facts.filter((fact) => fact.status === "confirmed").length} مؤكدة، ${facts.filter((fact) => fact.status === "expected").length} متوقعة، ${facts.filter((fact) => fact.status === "unknown").length} غير محسومة، ${facts.filter((fact) => fact.status === "conflict").length} متعارضة في المصدر)، آخر فحص ${facts.map((fact) => fact.source_checked_at).sort().slice(-1)[0]}.` :
           opts.factsState === "failed" ? "تعذر تحميل الحقائق المنظمة؛ التقييم الحالي يعتمد على القواعد العامة فقط." : "لا حقائق منظمة منشورة لهذه المنحة بعد.",
         uniqueUnknowns.length ? `غير المحسوم: ${uniqueUnknowns.slice(0, 6).join("، ")}${uniqueUnknowns.length > 6 ? "…" : ""}.` :
           "لا بنود مجهولة في هذا التقييم المنظم، مع بقاء المصدر الرسمي هو الحكم.",

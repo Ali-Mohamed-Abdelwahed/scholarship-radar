@@ -72,11 +72,16 @@
         <label for="inviteCode" id="inviteCodeLabel" class="hidden">كود الدعوة (النسخة التجريبية بالدعوات)
           <input id="inviteCode" name="inviteCode" type="text" autocomplete="off" dir="ltr" placeholder="ALPHA-XXXXXX">
         </label>
+        <div id="consentWrap" class="hidden">
+          <div class="consent-row">
+            <input id="consentAccept" name="consentAccept" type="checkbox" value="true" aria-label="أوافق على الشروط (1.1-alpha) وسياسة الخصوصية (1.2-alpha)، ومعالجة بياناتي خارج مصر لتشغيل النسخة التجريبية">
+            <span class="consent-text"><label for="consentAccept">أوافق على</label> <a href="terms.html" target="_blank" rel="noopener noreferrer">الشروط (1.1-alpha)</a> <label for="consentAccept">و</label><a href="privacy.html" target="_blank" rel="noopener noreferrer">سياسة الخصوصية (1.2-alpha)</a><label for="consentAccept">، ومعالجة بياناتي خارج مصر لتشغيل النسخة التجريبية.</label></span>
+          </div>
+        </div>
         <div class="row">
           <button type="submit" id="authSubmit" data-mode="login" class="btn btn-gold">تسجيل الدخول</button>
         </div>
         <button type="button" id="forgotPassword" class="link-btn">نسيت كلمة السر؟</button>
-        <p class="fineprint">بإنشاء حسابك فأنت توافق على <a href="terms.html">الشروط</a> و<a href="privacy.html">سياسة الخصوصية</a> للنسخة التجريبية.</p>
       </form>
       <div id="checkEmail" class="check-email hidden" role="status">
         <strong>تحقق من بريدك</strong>

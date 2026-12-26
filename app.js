@@ -32,6 +32,10 @@ async function queryPublicScholarships(buildQuery) {
 
 const $ = (id) => document.getElementById(id);
 const RESEND_COOLDOWN_SECONDS = 60;
+/* Consent evidence: exact policy bundle accepted at signup. Must match
+   terms.html (1.1-alpha), privacy.html (1.2-alpha) and the server-side
+   allowlist in record_signup_consent(). Bump all three together. */
+const CONSENT_POLICY_VERSION = "terms-1.1-alpha+privacy-1.2-alpha";
 const STAGE_LABELS = { interested: "محفوظة", preparing: "أستعد", applied: "تقدمت", result: "النتيجة" };
 
 let user = null;
@@ -606,6 +610,9 @@ function errorState(title, body, onRetry, note = "") {
 }
 
 /* ---------- Scholarships ---------- */
+function withTimeout(promise, ms = 12000) {
+  return Promise.race([promise, new Promise((_, reject) => setTimeout(() => reject(new Error("load_timeout")), ms))]);
+}
 async function loadScholarships() {
   const msg = $("loadMsg");
   const cards = $("cards");
@@ -624,14 +631,14 @@ async function loadScholarships() {
     cards.replaceChildren(skeletonCards(6, "جارٍ تحميل المنح", "result"));
   }
   try {
-    const [s, c, req, docs, rules, factsResult] = await Promise.all([
+    const [s, c, req, docs, rules, factsResult] = await withTimeout(Promise.all([
       queryPublicScholarships((columns) => sb.from("public_scholarships").select(columns).order("name")),
       sb.from("public_cycles").select("id,scholarship_id,status,closes_on,closes_at_effective,last_verified").order("closes_on"),
       sb.from("public_requirements").select("tag,name,lead_days,scope"),
       sb.from("public_scholarship_documents").select("scholarship_id,requirement_tag"),
       sb.from("public_eligibility_rules").select("scholarship_id,kind,source_url"),
       fetchEligibilityFacts(),
-    ]);
+    ]));
     const failed = [s, c, req, docs, rules].find((res) => res.error);
     if (failed) throw failed.error;
     requirementsByTag = new Map((req.data || []).map((item) => [item.tag, item]));
@@ -1720,11 +1727,12 @@ function renderScholarship(s) {
     const add = el("button", "btn btn-gold", addingCycleIds.has(cycleId) ? "جارٍ الحفظ…" : saved ? "✓ في قائمتي · إلغاء المتابعة" : "تابع هذه المنحة");
     add.type = "button"; add.dataset.add = String(cycleId); add.disabled = addingCycleIds.has(cycleId);
     add.setAttribute("aria-pressed", saved ? "true" : "false");
+    add.setAttribute("aria-label", `${saved ? "إلغاء متابعة" : "متابعة"} ${s.name || "هذه المنحة"}`);
     add.title = saved ? "إلغاء متابعة هذه المنحة" : (user ? "حفظها في قائمة حسابك" : "حفظها على هذا الجهاز فقط بلا حساب");
     actions.append(add);
   }
   const compareLabel = el("label", "compare-toggle");
-  const compare = document.createElement("input"); compare.type = "checkbox"; compare.checked = compareIds.has(Number(s.id)); compare.dataset.compare = String(s.id);
+  const compare = document.createElement("input"); compare.type = "checkbox"; compare.checked = compareIds.has(Number(s.id)); compare.dataset.compare = String(s.id); compare.setAttribute("aria-label", `قارن ${s.name || "هذه المنحة"}`);
   compareLabel.append(compare, document.createTextNode("قارن")); actions.append(compareLabel);
   const officialUrl = safeUrl(s.official_url);
   if (officialUrl) {
@@ -1733,8 +1741,6 @@ function renderScholarship(s) {
   }
   article.append(actions);
   const compareMsg = el("p", "msg compare-msg hidden");
-  compareMsg.setAttribute("role", "status");
-  compareMsg.setAttribute("aria-live", "polite");
   article.append(compareMsg);
 
   const report = el("details", "service-box");
@@ -1743,7 +1749,7 @@ function renderScholarship(s) {
   const label = el("label", "", "ما الخطأ؟ اذكر المعلومة والتصحيح إن عرفته");
   const textarea = document.createElement("textarea"); textarea.required = true; textarea.minLength = 3; textarea.maxLength = 1000; textarea.name = "message";
   label.append(textarea);
-  const submit = el("button", "btn btn-ghost", user ? "إرسال البلاغ" : "سجّل الدخول للإبلاغ"); submit.type = "submit";
+  const submit = el("button", "btn btn-ghost", user ? "إرسال البلاغ" : "سجّل الدخول للإبلاغ"); submit.type = "submit"; submit.setAttribute("aria-label", `إرسال بلاغ عن بيانات ${s.name || "هذه المنحة"}`);
   const reportMsg = el("p", "msg"); reportMsg.setAttribute("role", "status");
   form.append(label, submit, reportMsg); report.append(form); article.append(report);
   return article;
@@ -2474,6 +2480,11 @@ async function handleAuthSubmit(event) {
     setAuthMessage("كلمة السر يجب أن تكون 10 أحرف على الأقل.");
     return;
   }
+  if (mode === "signup" && !$("consentAccept")?.checked) {
+    setAuthMessage("علّم على خانة الموافقة على الشروط وسياسة الخصوصية أولًا لإنشاء الحساب.");
+    $("consentAccept")?.focus();
+    return;
+  }
   setAuthBusy(true);
   setAuthMessage(mode === "signup" ? "جارٍ إنشاء الحساب…" : "جارٍ تسجيل الدخول…");
   try {
@@ -2481,7 +2492,12 @@ async function handleAuthSubmit(event) {
       const { data, error } = await sb.auth.signUp({
         email,
         password,
-        options: { emailRedirectTo: redirectUrl(), data: { invite_code: ($('inviteCode')?.value || '').trim().toUpperCase() } },
+        options: { emailRedirectTo: redirectUrl(), data: {
+          invite_code: ($('inviteCode')?.value || '').trim().toUpperCase(),
+          consent_policy_version: CONSENT_POLICY_VERSION,
+          consent_terms_privacy: true,
+          consent_cross_border_transfer: true,
+        } },
       });
       if (error) throw error;
       if (!data.session) {
@@ -2506,7 +2522,9 @@ async function handleAuthSubmit(event) {
     } else if (message.includes("already registered") || message.includes("already been registered")) {
       setAuthMessage("تعذر إنشاء الحساب بهذه البيانات. جرّب تسجيل الدخول أو استعادة كلمة السر إذا كان لديك حساب.");
     } else if (message.includes("database error") || message.includes("saving new user")) {
-      setAuthMessage(mode === "signup" ? "تعذر إنشاء الحساب. تأكد من كود الدعوة، فالنسخة التجريبية بالدعوات فقط وكل كود يستخدم مرة واحدة." : "تعذر تسجيل الدخول الآن. حاول مرة أخرى بعد قليل.");
+      setAuthMessage(mode === "signup" ? "تعذر إنشاء الحساب. تأكد من كود الدعوة ومن تعليم خانة الموافقة على الشروط وسياسة الخصوصية، فالنسخة التجريبية بالدعوات فقط وكل كود يستخدم مرة واحدة." : "تعذر تسجيل الدخول الآن. حاول مرة أخرى بعد قليل.");
+    } else if (message.includes("consent")) {
+      setAuthMessage("تعذر إنشاء الحساب دون موافقة مسجلة على الشروط وسياسة الخصوصية الحالية. علّم على خانة الموافقة وحاول مرة أخرى.");
     } else if (message.includes("invite")) {
       setAuthMessage("كود الدعوة غير صحيح أو مستخدم من قبل. النسخة التجريبية بالدعوات فقط.");
     } else if (message.includes("password")) {
@@ -2665,13 +2683,14 @@ async function handleExportData() {
   if (button) button.disabled = true;
   accountToolsMessage("جارٍ تجهيز نسخة بياناتك…");
   try {
-    const [profileRes, pipelineRes, reportsRes, checklistRes, notesRes, compareRes] = await Promise.all([
+    const [profileRes, pipelineRes, reportsRes, checklistRes, notesRes, compareRes, consentRes] = await Promise.all([
       sb.from("profiles").select("*").eq("user_id", user.id),
       sb.from("pipeline").select("*").eq("user_id", user.id),
       sb.from("reports").select("*").eq("user_id", user.id),
       sb.from("checklist").select("*").eq("user_id", user.id),
       sb.from("scholarship_notes").select("*").eq("user_id", user.id),
       sb.from("compare_selection").select("*").eq("user_id", user.id),
+      sb.from("consent_events").select("id,purpose,policy_version,action,created_at").eq("user_id", user.id).order("created_at", { ascending: true }),
     ]);
     const failed = [profileRes, pipelineRes, reportsRes].find((r) => r.error);
     if (failed) throw failed.error;
@@ -2695,10 +2714,12 @@ async function handleExportData() {
         checklist: checklistRes.error ? [] : (checklistRes.data || []),
         scholarship_notes: notesRes.error ? [] : (notesRes.data || []),
         compare_selection: compareRes.error ? [] : (compareRes.data || []),
+        consent_events: consentRes.error ? [] : (consentRes.data || []),
         unavailable: [
           ...(checklistRes.error ? ["checklist"] : []),
           ...(notesRes.error ? ["scholarship_notes"] : []),
           ...(compareRes.error ? ["compare_selection"] : []),
+          ...(consentRes.error ? ["consent_events"] : []),
         ],
       },
       device_only: {
@@ -3117,6 +3138,7 @@ init();
 (function(){
   const tabLogin=document.getElementById("tabLogin"), tabSignup=document.getElementById("tabSignup");
   const submit=document.getElementById("authSubmit"), invite=document.getElementById("inviteCodeLabel");
+  const consentWrap=document.getElementById("consentWrap"), consentBox=document.getElementById("consentAccept");
   if(!tabLogin||!tabSignup||!submit) return;
   function setMode(mode){
     const signup=mode==="signup";
@@ -3128,6 +3150,8 @@ init();
     submit.dataset.mode=mode;
     submit.textContent=signup?"إنشاء الحساب":"تسجيل الدخول";
     if(invite) invite.classList.toggle("hidden",!signup);
+    if(consentWrap) consentWrap.classList.toggle("hidden",!signup);
+    if(consentBox) consentBox.required=signup;
     const pw=document.getElementById("password");
     if(pw) pw.autocomplete=signup?"new-password":"current-password";
     if(changed) setAuthMessage("");
