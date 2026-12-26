@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="فورم رأي تجربة رادار المنح مع بديل نسخ الرسالة أو البريد.">
+<meta name="theme-color" content="#102C27">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' https://fonts.googleapis.com 'unsafe-inline'; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self' https://ztyrzvubfzlkkuajcmwe.supabase.co wss://ztyrzvubfzlkkuajcmwe.supabase.co; object-src 'none'; base-uri 'self'; form-action 'self'">
+<title>ابعت رأيك — رادار المنح</title>
+<link rel="canonical" href="https://ali-mohamed-abdelwahed.github.io/scholarship-radar/feedback.html">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="ar_EG">
+<meta property="og:site_name" content="رادار المنح">
+<meta property="og:title" content="ابعت رأيك — رادار المنح">
+<meta property="og:description" content="فورم رأي تجربة رادار المنح مع بديل نسخ الرسالة أو البريد.">
+<meta property="og:url" content="https://ali-mohamed-abdelwahed.github.io/scholarship-radar/feedback.html">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="ابعت رأيك — رادار المنح">
+<meta name="twitter:description" content="فورم رأي تجربة رادار المنح مع بديل نسخ الرسالة أو البريد.">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="manifest" href="site.webmanifest">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js" integrity="sha384-52qrr4g2otI6DO3GY9aVkrMvpcIQmZsUFXzMF3SqV/x7cWDxfdXmNBaNj1lio1MV" crossorigin="anonymous"></script>
+<script src="config.js"></script>
+</head>
+<body data-page="feedback">
+<a class="skip" href="#main">تخطَّ إلى المحتوى</a>
+<div class="ambient" aria-hidden="true"><span></span><span></span><span></span></div>
+<header class="site-header">
+  <a class="brand" href="index.html" aria-label="رادار المنح — الرئيسية"><img class="brand-logo" src="logo.svg" alt="" width="42" height="42" aria-hidden="true"><span class="brand-text">رادار المنح<small>SCHOLARSHIP RADAR</small></span></a>
+  <nav class="primary-nav" aria-label="التنقل الرئيسي">
+    <a data-nav="home" href="index.html">الرئيسية</a>
+    <a data-nav="scholarships" href="scholarships.html">المنح</a>
+    <a data-nav="profile" href="profile.html">ملفي</a>
+    <a data-nav="pipeline" href="pipeline.html">قائمتي</a>
+    <a data-nav="calendar" href="calendar.html">التقويم</a>
+    <a data-nav="compare" href="compare.html">المقارنة</a>
+  </nav>
+  <div id="authBox" class="account-menu-root"></div>
+</header>
+<main id="main" class="wrap page-wrap feedback-page" tabindex="-1">
+<section class="card feedback-hero"><p class="eyebrow">رأيك في التجربة الأولية</p><h1 class="page-title">إيه اللي سهّل عليك؟ وإيه اللي لخبطك؟</h1>
+<p>أنا مستني رأيك بحماس جدًا، لأن كل ملاحظة هتساعدني أخلي الرادار أنفع وأسهل للي هيستخدمه بعدك. اكتب بصراحة، حتى لو سطرين.</p>
+<div class="storage-note" id="feedbackBackendNote">الفورم جاهز، لكن الإرسال لقاعدة البيانات مش مفعّل بعد؛ لن تُحفظ رسالتك من زر الإرسال في هذه النسخة. تقدر تنسخ رسالتك أو البريد وتبعته بنفسك.</div>
+</section>
+<section class="card feedback-card" aria-labelledby="feedback-title"><h2 id="feedback-title">ابعت ملاحظتك</h2>
+<form id="feedbackForm" method="post" novalidate>
+<div class="form-grid">
+<label class="">نوع الملاحظة<select id="fb-category" name="category" ><option value="">اختر النوع</option><option value="general">رأي عام</option><option value="bug">مشكلة أو خطأ</option><option value="confusing">حاجة ملخبطة</option><option value="data">بيانات منحة</option><option value="feature">اقتراح تحسين</option><option value="praise">حاجة عجبتني</option><option value="other">أخرى</option></select></label>
+<label class="">الصفحة المرتبطة (اختياري)<input id="fb-page_path" name="page_path" type="text" maxlength="200" autocomplete="off" dir="ltr" placeholder="/page.html"><small>اسم صفحة داخل الرادار بس، من غير رابط خارجي أو بيانات في الرابط.</small></label>
+<label class="">اسم أو رابط المنحة داخل الرادار (اختياري)<input id="fb-scholarship_slug" name="scholarship_slug" type="text" maxlength="120" autocomplete="off" dir="ltr" placeholder="scholarship-slug"><small>الـslug بس لو الملاحظة عن منحة معينة.</small></label>
+<label class="">بريدك لو عايز رد (اختياري)<input id="fb-contact_email" name="contact_email" type="email" maxlength="254" autocomplete="email" inputmode="email" dir="ltr" placeholder="you@example.com"><small>مش لازم تكتبه. لو كتبته هنستخدمه للرد على ملاحظتك بس.</small></label>
+</div>
+<fieldset class="rating-field"><legend>تقييم التجربة (اختياري)</legend><div class="rating-row"><label class="rating-option"><input type="radio" name="rating" value="1"><span>1</span></label><label class="rating-option"><input type="radio" name="rating" value="2"><span>2</span></label><label class="rating-option"><input type="radio" name="rating" value="3"><span>3</span></label><label class="rating-option"><input type="radio" name="rating" value="4"><span>4</span></label><label class="rating-option"><input type="radio" name="rating" value="5"><span>5</span></label></div><small>1 يعني ملخبط جدًا، و5 يعني سهل ومفيد.</small></fieldset>
+<label class="field-wide">رسالتك<textarea id="fb-message" name="message" maxlength="2000" required placeholder="مثال: فهمت أقرب 3 منح بسرعة، لكن جدول المقارنة حدوده مش واضحة على الموبايل…"></textarea><small><span id="feedbackMessageCount">0</span>/2000 حرف. ما تكتبش كلمة سر أو كود دعوة أو رقم هوية أو مستندات تقديم أو بيانات حساسة.</small></label>
+<label class="consent-row"><input id="fb-consent" name="consent" type="checkbox" value="true"><span>أوافق على حفظ ملاحظتي، وبريدي لو كتبته، لغرض تحسين رادار المنح والرد عليّ عند الحاجة، لمدة أقصاها <strong>180 يومًا</strong> أو حتى أطلب الحذف أيهما أول. قرأت <a href="privacy.html">سياسة الخصوصية</a>.</span></label>
+<div class="honeypot" aria-hidden="true"><label>اترك الحقل ده فاضي<input id="fb-website" name="website" type="text" tabindex="-1" autocomplete="off"></label></div>
+<div class="feedback-submit-row"><div class="feedback-disabled-note" id="feedbackDisabledNote" role="note"><strong>الإرسال غير مفعّل بعد.</strong><span>زر الإرسال لن يحفظ رسالتك في هذه النسخة؛ انسخ الرسالة أو البريد وابعت بنفسك.</span></div><div class="row"><button type="submit" class="btn btn-gold feedback-submit-disabled" id="feedbackSubmit" disabled aria-disabled="true" aria-describedby="feedbackDisabledNote">إرسال الرأي — غير مفعّل</button><button type="button" class="btn btn-ghost" id="copyFeedbackMessage">انسخ رسالتي</button><button type="button" class="btn btn-ghost" id="copyFeedbackEmail">انسخ البريد</button></div></div>
+<p class="feedback-email">بديل البريد: <a href="mailto:alimohamedga7ed@gmail.com?subject=%D8%B1%D8%A3%D9%8A%D9%8A%20%D9%81%D9%8A%20%D8%A7%D9%84%D8%AA%D8%AC%D8%B1%D8%A8%D8%A9%20%D8%A7%D9%84%D8%A3%D9%88%D9%84%D9%8A%D8%A9%20%D9%84%D8%B1%D8%A7%D8%AF%D8%A7%D8%B1%20%D8%A7%D9%84%D9%85%D9%86%D8%AD"><span dir="ltr">alimohamedga7ed@gmail.com</span></a> — لو ضغطه ما فتحش حاجة، انسخ البريد أو الرسالة.</p>
+<p id="feedbackMsg" class="msg" role="status" aria-live="polite"></p>
+</form></section>
+</main>
+<footer class="site-footer">
+  <div class="footer-grid">
+    <div class="footer-brand">
+      <a class="brand footer-brand-link" href="index.html" aria-label="رادار المنح — الرئيسية"><img class="brand-logo" src="logo.svg" alt="" width="42" height="42" aria-hidden="true"><span class="brand-text">رادار المنح<small>SCHOLARSHIP RADAR</small></span></a>
+      <p>مساحة عربية هادية لتنظيم المنح من مصدرها الرسمي، بموعد مؤكد أو متوقع وخطوة تالية واضحة. نسخة تجريبية محدودة، وتحقق دائمًا من المصدر الرسمي قبل التقديم.</p>
+    </div>
+    <nav class="footer-column" aria-label="استكشف رادار المنح">
+      <h2>استكشف</h2>
+      <a href="scholarships.html">المنح</a>
+      <a href="profile.html">ملفي الدراسي</a>
+      <a href="pipeline.html">قائمتي</a>
+      <a href="calendar.html">التقويم</a>
+      <a href="compare.html">المقارنة</a>
+    </nav>
+    <nav class="footer-column footer-info" aria-label="روابط معلومات">
+      <h2>معلومات</h2>
+      <a href="about.html">من نحن</a>
+      <a href="feedback.html">ابعت رأيك</a>
+      <a href="index.html#how">كيف يعمل؟</a>
+      <a href="overview.html">رؤية عامة</a>
+      <a href="terms.html">الشروط</a>
+      <a href="privacy.html">الخصوصية</a>
+      <a href="contact.html">التواصل والحذف</a>
+    </nav>
+  </div>
+</footer>
+<nav class="bottom-nav" aria-label="تنقل سريع">
+  <a data-nav="scholarships" href="scholarships.html"><span class="bottom-nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5Z"/><path d="M4 18V5.5M8 7h8M8 11h6"/></svg></span><span class="bottom-nav-label">المنح</span></a>
+  <a data-nav="profile" href="profile.html"><span class="bottom-nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="8" r="3.5"/><path d="M5 20c1.2-3.6 3.6-5.4 7-5.4s5.8 1.8 7 5.4"/></svg></span><span class="bottom-nav-label">ملفي</span></a>
+  <a data-nav="pipeline" href="pipeline.html"><span class="bottom-nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7 4h10v16l-5-3.4L7 20Z"/><path d="M10 8h4"/></svg></span><span class="bottom-nav-label">قائمتي</span></a>
+  <a data-nav="calendar" href="calendar.html"><span class="bottom-nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="4" y="6" width="16" height="14" rx="2"/><path d="M8 4v4M16 4v4M4 11h16M8 15h.01M12 15h.01M16 15h.01"/></svg></span><span class="bottom-nav-label">التقويم</span></a>
+  <a data-nav="compare" href="compare.html"><span class="bottom-nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M8 4v16M16 4v16M4 8h4M4 16h4M16 8h4M16 16h4"/></svg></span><span class="bottom-nav-label">المقارنة</span></a>
+</nav>
+<script src="guides.js"></script>
+<script src="shell.js"></script>
+<script src="feedback-model.js"></script>
+<script src="profile-feedback.js"></script>
+</body>
+</html>

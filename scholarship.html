@@ -17,7 +17,9 @@
 <meta name="twitter:card" content="summary">
 <meta name="twitter:title" content="تفاصيل المنحة — رادار المنح">
 <meta name="twitter:description" content="تفاصيل المنحة ومستنداتها وموعدها ومصدرها الرسمي.">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='28' fill='%23102C27'/%3E%3Ccircle cx='32' cy='32' r='20' fill='none' stroke='%23DCE8E1' stroke-width='3'/%3E%3Ccircle cx='32' cy='32' r='11' fill='none' stroke='%23C5A46D' stroke-width='3'/%3E%3Ccircle cx='42' cy='22' r='4' fill='%23C5A46D'/%3E%3C/svg%3E">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="manifest" href="site.webmanifest">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="styles.css">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js" integrity="sha384-52qrr4g2otI6DO3GY9aVkrMvpcIQmZsUFXzMF3SqV/x7cWDxfdXmNBaNj1lio1MV" crossorigin="anonymous"></script>
@@ -27,23 +29,19 @@
 </head>
 <body data-page="scholarship">
 <a class="skip" href="#main">تخطَّ إلى المحتوى</a>
-<header class="mini-header">
-  <a class="brand" href="index.html" aria-label="رادار المنح — الرئيسية"><span class="brand-mark" aria-hidden="true"><i></i></span><span>رادار المنح<small>Scholarship Radar</small></span></a>
-  <nav aria-label="التنقل الرئيسي">
+<header class="site-header">
+  <a class="brand" href="index.html" aria-label="رادار المنح — الرئيسية"><img class="brand-logo" src="logo.svg" alt="" width="42" height="42" aria-hidden="true"><span class="brand-text">رادار المنح<small>SCHOLARSHIP RADAR</small></span></a>
+  <nav class="primary-nav" aria-label="التنقل الرئيسي">
     <a data-nav="home" href="index.html">الرئيسية</a>
     <a data-nav="scholarships" href="scholarships.html">المنح</a>
+    <a data-nav="profile" href="profile.html">ملفي</a>
     <a data-nav="pipeline" href="pipeline.html">قائمتي</a>
-    <a data-nav="overview" href="overview.html">رؤية عامة</a>
     <a data-nav="calendar" href="calendar.html">التقويم</a>
     <a data-nav="compare" href="compare.html">المقارنة</a>
-    <a data-nav="profile" href="account.html#profile">ملفي</a>
-    <a data-nav="account" href="account.html">حسابي</a>
-    <a data-nav="terms" href="terms.html">الشروط</a>
-    <a data-nav="privacy" href="privacy.html">الخصوصية</a>
   </nav>
-  <div id="authBox" class="auth-chip"></div>
+  <div id="authBox" class="account-menu-root"></div>
 </header>
-<main id="main" tabindex="-1" class="wrap detail-wrap">
+<main id="main" tabindex="-1" class="wrap detail-wrap detail-page">
 <noscript><section class="noscript-note" aria-label="JavaScript متعطل"><strong>الصفحة دي بتحتاج JavaScript عشان تعرض المنح ومواعيدها.</strong><p>فعّل JavaScript من إعدادات المتصفح أو افتح الموقع من متصفح تاني. مفيش بيانات مخفية عنك؛ كل منحة مصدرها الرسمي مذكور في صفحتها عند التحميل.</p></section></noscript>
   <nav class="detail-nav">
     <a class="back-link" href="scholarships.html">→ العودة إلى المنح</a>
@@ -51,11 +49,42 @@
   </nav>
   <div id="detail"><p class="msg">جارٍ تحميل المنحة…</p></div>
 </main>
-<footer class="site-footer"><span class="brand-mark small" aria-hidden="true"><i></i></span><p>رادار المنح · نسخة تجريبية محدودة · تحقق دائمًا من المصدر الرسمي قبل التقديم.</p><nav class="footer-info" aria-label="روابط معلومات"><a href="index.html#about">من نحن</a><a href="index.html#how">كيف يعمل؟</a><a href="overview.html">رؤية عامة</a><a href="terms.html">الشروط</a><a href="privacy.html">الخصوصية</a></nav></footer>
+<footer class="site-footer">
+  <div class="footer-grid">
+    <div class="footer-brand">
+      <a class="brand footer-brand-link" href="index.html" aria-label="رادار المنح — الرئيسية"><img class="brand-logo" src="logo.svg" alt="" width="42" height="42" aria-hidden="true"><span class="brand-text">رادار المنح<small>SCHOLARSHIP RADAR</small></span></a>
+      <p>مساحة عربية هادية لتنظيم المنح من مصدرها الرسمي، بموعد مؤكد أو متوقع وخطوة تالية واضحة. نسخة تجريبية محدودة، وتحقق دائمًا من المصدر الرسمي قبل التقديم.</p>
+    </div>
+    <nav class="footer-column" aria-label="استكشف رادار المنح">
+      <h2>استكشف</h2>
+      <a href="scholarships.html">المنح</a>
+      <a href="profile.html">ملفي الدراسي</a>
+      <a href="pipeline.html">قائمتي</a>
+      <a href="calendar.html">التقويم</a>
+      <a href="compare.html">المقارنة</a>
+    </nav>
+    <nav class="footer-column footer-info" aria-label="روابط معلومات">
+      <h2>معلومات</h2>
+      <a href="about.html">من نحن</a>
+      <a href="feedback.html">ابعت رأيك</a>
+      <a href="index.html#how">كيف يعمل؟</a>
+      <a href="overview.html">رؤية عامة</a>
+      <a href="terms.html">الشروط</a>
+      <a href="privacy.html">الخصوصية</a>
+      <a href="contact.html">التواصل والحذف</a>
+    </nav>
+  </div>
+</footer>
 <nav class="bottom-nav" aria-label="تنقل سريع">
-  <a data-nav="scholarships" href="scholarships.html">المنح</a><a data-nav="profile" href="account.html#profile">ملفي</a><a data-nav="pipeline" href="pipeline.html">قائمتي</a><a data-nav="calendar" href="calendar.html">التقويم</a><a data-nav="compare" href="compare.html">المقارنة</a></nav>
+  <a data-nav="scholarships" href="scholarships.html"><span class="bottom-nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5Z"/><path d="M4 18V5.5M8 7h8M8 11h6"/></svg></span><span class="bottom-nav-label">المنح</span></a>
+  <a data-nav="profile" href="profile.html"><span class="bottom-nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="8" r="3.5"/><path d="M5 20c1.2-3.6 3.6-5.4 7-5.4s5.8 1.8 7 5.4"/></svg></span><span class="bottom-nav-label">ملفي</span></a>
+  <a data-nav="pipeline" href="pipeline.html"><span class="bottom-nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7 4h10v16l-5-3.4L7 20Z"/><path d="M10 8h4"/></svg></span><span class="bottom-nav-label">قائمتي</span></a>
+  <a data-nav="calendar" href="calendar.html"><span class="bottom-nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="4" y="6" width="16" height="14" rx="2"/><path d="M8 4v4M16 4v4M4 11h16M8 15h.01M12 15h.01M16 15h.01"/></svg></span><span class="bottom-nav-label">التقويم</span></a>
+  <a data-nav="compare" href="compare.html"><span class="bottom-nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M8 4v16M16 4v16M4 8h4M4 16h4M16 8h4M16 16h4"/></svg></span><span class="bottom-nav-label">المقارنة</span></a>
+</nav>
 <script src="shell.js"></script>
 <script src="radar-core.js"></script>
+<script src="profile-model.js"></script>
 <script src="scholarship.js"></script>
 </body>
 </html>

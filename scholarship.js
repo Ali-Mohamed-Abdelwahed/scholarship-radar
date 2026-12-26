@@ -25,7 +25,7 @@ const $ = (id) => document.getElementById(id);
 function el(tag, cls, text){const n=document.createElement(tag);if(cls)n.className=cls;if(text!=null)n.textContent=String(text);return n;}
 function cairoWallToDate(y,m,d,h=23,mi=59,se=59){let utc=Date.UTC(y,m-1,d,h,mi,se);for(let i=0;i<3;i++){const parts=new Intl.DateTimeFormat("en-CA",{timeZone:"Africa/Cairo",year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",second:"2-digit",hourCycle:"h23"}).formatToParts(new Date(utc));const got=Object.fromEntries(parts.map(p=>[p.type,Number(p.value)]));const asUtc=Date.UTC(got.year,got.month-1,got.day,got.hour,got.minute,got.second);const wanted=Date.UTC(y,m-1,d,h,mi,se);const next=utc+(wanted-asUtc);if(next===utc)break;utc=next;}return new Date(utc);}
 function parseDeadline(v){if(!v)return null;if(v instanceof Date||typeof v==="number")return new Date(v);const t=String(v).trim();let m=t.match(/^(\d{4})-(\d{2})-(\d{2})$/);if(m)return cairoWallToDate(+m[1],+m[2],+m[3]);m=t.match(/^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})(?::(\d{2}))?$/);if(m)return cairoWallToDate(+m[1],+m[2],+m[3],+m[4],+m[5],+(m[6]||0));const d=new Date(t);return isNaN(d)?null:d;}
-const dateFmt = (v)=>{ const d=parseDeadline(v); return !d?"غير معلن":d.toLocaleDateString("ar-EG",{day:"numeric",month:"long",year:"numeric",timeZone:"Africa/Cairo"}); };
+const dateFmt = (v)=>{ const d=parseDeadline(v); return !d?"غير معلن":d.toLocaleDateString("ar-EG-u-nu-latn",{day:"numeric",month:"long",year:"numeric",timeZone:"Africa/Cairo"}); };
 let checks = {};
 let localScope = "guest";
 let sessionVerified = false;
@@ -125,16 +125,17 @@ async function load(sessionArg){
       if (localScope === reqScope) saveChecks(reqScope);
     }
   }
-  let sRes,cRes,reqRes,docRes;
+  let sRes,cRes,reqRes,docRes,ruleRes;
   try {
-    [sRes,cRes,reqRes,docRes] = await Promise.all([
+    [sRes,cRes,reqRes,docRes,ruleRes] = await Promise.all([
       queryPublicScholarships((columns) => sb.from("public_scholarships").select(columns).eq("id",id).maybeSingle()),
       sb.from("public_cycles").select("id,scholarship_id,status,closes_on,closes_at_effective,last_verified").eq("scholarship_id",id).order("closes_on"),
       sb.from("public_requirements").select("tag,name,lead_days"),
       sb.from("public_scholarship_documents").select("requirement_tag").eq("scholarship_id",id),
+      sb.from("public_eligibility_rules").select("scholarship_id,kind,source_url").eq("scholarship_id",id),
     ]);
     if (seq !== detailLoadSeq) return; // a newer identity/load superseded this response
-    const failed=[sRes,cRes,reqRes,docRes].find(r=>r.error);
+    const failed=[sRes,cRes,reqRes,docRes,ruleRes].find(r=>r.error);
     if(failed) throw failed.error;
   } catch(error) {
     if (seq !== detailLoadSeq) return;
@@ -266,6 +267,44 @@ async function load(sessionArg){
   addTrust("المصدر الرسمي",officialOk?"متاح في أسفل الصفحة":"غير متاح كرابط آمن في البيانات المنشورة");
   addTrust("ما الذي تغير؟","سجل التغييرات غير متاح بعد؛ لا نعرض تغييرًا غير موثق.");
   trust.append(dl,el("p","fineprint","التوافق الأولي لا يعني أهلية رسمية؛ الجهة المانحة تحدد الأهلية والقبول."));
+  const readProfilePart=(key)=>{try{const v=JSON.parse(localStorage.getItem(key)||"{}");return v&&typeof v==="object"&&!Array.isArray(v)?v:{};}catch{return{};}};
+  const detailProfile={...readProfilePart(`radar-profile-local:${reqScope}`),...readProfilePart(`radar-profile-extended:${reqScope}`)};
+  const assessment=window.RADAR_PROFILE_MODEL?.assessScholarship
+    ? window.RADAR_PROFILE_MODEL.assessScholarship(detailProfile,s,cycle,tags,ruleRes?.data||[])
+    : null;
+  const compatibilityCard=el("section","card detail-compatibility");
+  compatibilityCard.append(el("h2","","توافقك وأهليتك — منفصلان"));
+  if(assessment){
+    const statusText={match:"مطابق في البنود المنظمة",conflict:"يوجد تعارض منظم",unknown:"غير محسوم من البيانات"};
+    compatibilityCard.append(el("p","detail-compat-summary",
+      `الأهلية الصريحة: ${statusText[assessment.eligibility.status]}. ملاءمة التفضيلات: ${assessment.preference.score===null?"غير محسوبة لعدم كفاية التفضيلات":`${assessment.preference.score}% من البنود المعروفة (تغطية ${assessment.preference.coverage}%)`}. جاهزية المستندات: ${assessment.readiness.score===null?"غير محسوبة لعدم تحديد الحالات":`${assessment.readiness.score}% من المعروف (تغطية ${assessment.readiness.coverage}%)`}. دي مؤشرات تنظيمية، لا احتمال قبول.`));
+    const groups=[
+      ["مطابق / جاهز",[...assessment.eligibility.components,...assessment.preference.components,...assessment.readiness.components].filter(c=>c.status==="match")],
+      ["متعارض / غير جاهز",[...assessment.eligibility.components,...assessment.preference.components,...assessment.readiness.components].filter(c=>c.status==="conflict")],
+      ["جزئي",[...assessment.eligibility.components,...assessment.preference.components,...assessment.readiness.components].filter(c=>c.status==="partial")],
+      ["مجهول / يحتاج تحقق",[...assessment.eligibility.components,...assessment.preference.components,...assessment.readiness.components].filter(c=>c.status==="unknown")],
+    ];
+    const grid=el("div","detail-compat-grid");
+    for(const [label,items] of groups){
+      const group=el("section","detail-compat-group");
+      group.append(el("h3","",`${label} (${items.length})`));
+      const list=el("ul","");
+      if(!items.length)list.append(el("li","","لا بنود في هذه الحالة."));
+      for(const item of items.slice(0,8))list.append(el("li","",`${item.label}: ${item.reason}`));
+      if(items.length>8)list.append(el("li","",`و${items.length-8} بنود أخرى في ملفك أو المصدر الرسمي.`));
+      group.append(list);grid.append(group);
+    }
+    compatibilityCard.append(grid);
+    if(assessment.unknowns.length)compatibilityCard.append(el("p","detail-unknowns",`غير المحسوم: ${assessment.unknowns.join("، ")}.`));
+  }else{
+    compatibilityCard.append(el("p","","أكمل ملفك لعرض بنود المطابقة والتعارض والمجهول من غير نسبة مضللة."));
+  }
+  const detailActions=el("div","detail-actions");
+  const profileLink=el("a","btn btn-ghost","عدّل ملفك");profileLink.href="profile.html";
+  const compareLink=el("a","btn btn-ghost","قارن هذه المنحة");compareLink.href=`compare.html?ids=${encodeURIComponent(s.id)}`;
+  const calendarLink=el("a","btn btn-ghost","افتح التقويم");calendarLink.href="calendar.html";
+  detailActions.append(profileLink,compareLink,calendarLink);
+  compatibilityCard.append(detailActions);
   const missing=[];
   if(!s.country)missing.push("الدولة"); if(!s.level)missing.push("الدرجة"); if(!s.fields)missing.push("المجالات");
   if(!funding||funding.typeLabel.includes("غير معلن"))missing.push("نوع التمويل المنظم"); if(funding&&funding.unknown.length)missing.push(`تفاصيل تغطية: ${funding.unknown.join("، ")}`); if(!cycle)missing.push("الدورة والموعد");
@@ -603,7 +642,7 @@ async function load(sessionArg){
   }
 
   paint();
-  box.replaceChildren(hero,trust,fundingCard,...(missingCard?[missingCard]:[]),progress,...(timeline?[timeline]:[]),prep,beforePay,...(exportCard?[exportCard]:[]),notes,foot);
+  box.replaceChildren(hero,trust,compatibilityCard,fundingCard,...(missingCard?[missingCard]:[]),progress,...(timeline?[timeline]:[]),prep,beforePay,...(exportCard?[exportCard]:[]),notes,foot);
 }
 if (sb) {
   sb.auth.onAuthStateChange((event, session)=>{

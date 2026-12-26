@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96" role="img" aria-labelledby="title desc">
+  <title id="title">رادار المنح</title>
+  <desc id="desc">علامة رادار دائرية زمردية بحلقات وقطاع مسح ونقطة ذهبية، للخلفيات الداكنة</desc>
+  <defs>
+    <radialGradient id="disc" cx="38%" cy="30%" r="78%">
+      <stop offset="0%" stop-color="#176B53"/>
+      <stop offset="58%" stop-color="#0B3D2E"/>
+      <stop offset="100%" stop-color="#06251F"/>
+    </radialGradient>
+    <linearGradient id="sweep" x1="48" y1="48" x2="78" y2="18" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#2EE6A8" stop-opacity=".08"/>
+      <stop offset="100%" stop-color="#2EE6A8" stop-opacity=".48"/>
+    </linearGradient>
+    <clipPath id="clip"><circle cx="48" cy="48" r="40"/></clipPath>
+  </defs>
+  <circle cx="48" cy="48" r="44" fill="url(#disc)" stroke="#F2D98C" stroke-width="3"/>
+  <circle cx="48" cy="48" r="39.5" fill="none" stroke="#F2D98C" stroke-opacity=".38" stroke-width="1"/>
+  <g clip-path="url(#clip)">
+    <path d="M48 48 L48 8 A40 40 0 0 1 76.3 19.7 Z" fill="url(#sweep)"/>
+    <g fill="none" stroke="#8FF5D2" stroke-opacity=".58" stroke-width="1.6">
+      <circle cx="48" cy="48" r="32"/>
+      <circle cx="48" cy="48" r="23"/>
+      <circle cx="48" cy="48" r="14"/>
+    </g>
+    <path d="M48 10v76M10 48h76" stroke="#8FF5D2" stroke-opacity=".34" stroke-width="1.3"/>
+    <path d="M48 48 L76.3 19.7" stroke="#F2D98C" stroke-width="2.4" stroke-linecap="round"/>
+    <g stroke="#D4AF37" stroke-width="2.2" stroke-linecap="round">
+      <path d="M48 5v6M48 85v6M5 48h6M85 48h6"/>
+    </g>
+  </g>
+  <circle cx="67" cy="29" r="8" fill="#D4AF37" fill-opacity=".22"/>
+  <circle cx="67" cy="29" r="4.6" fill="#F2D98C" stroke="#D4AF37" stroke-width="1.4"/>
+  <circle cx="48" cy="48" r="5.2" fill="#D4AF37"/>
+  <circle cx="48" cy="48" r="2.2" fill="#FFFDF7"/>
+</svg>

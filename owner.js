@@ -17,6 +17,7 @@
   let loading = false;
   let initSeq = 0;
   let currentOwnerId = null;
+  let feedbackRows = [];
 
   function el(tag, className, text) {
     const node = document.createElement(tag);
@@ -28,10 +29,11 @@
     if (!value) return "غير معلن";
     const d = new Date(value);
     if (Number.isNaN(d.getTime())) return String(value);
-    return new Intl.DateTimeFormat("ar-EG", {
+    return new Intl.DateTimeFormat("ar-EG-u-nu-latn", {
       year: "numeric", month: "short", day: "numeric",
       hour: String(value).includes("T") ? "2-digit" : undefined,
       minute: String(value).includes("T") ? "2-digit" : undefined,
+      hourCycle: "h23",
       timeZone: "Africa/Cairo"
     }).format(d);
   }
@@ -309,6 +311,82 @@
     }));
   }
 
+
+  const FEEDBACK_CATEGORY_AR = { general: "رأي عام", bug: "مشكلة أو خطأ", confusing: "حاجة ملخبطة", data: "بيانات منحة", feature: "اقتراح تحسين", praise: "حاجة عجبتني", other: "أخرى" };
+  const FEEDBACK_STATUS_AR = { new: "جديد", read: "تمت قراءته", actioned: "تم التصرف", archived: "مؤرشف" };
+  function renderFeedback(rows) {
+    feedbackRows = Array.isArray(rows) ? rows : [];
+    const box = $("ownerFeedback");
+    if (!box) return;
+    if (!feedbackRows.length) {
+      box.replaceChildren(el("p", "owner-empty", "لا آراء في هذه الحالة."));
+      return;
+    }
+    box.replaceChildren(...feedbackRows.map((row) => {
+      const card = el("article", "owner-feedback-item");
+      const head = el("header");
+      head.append(
+        el("strong", "", `${FEEDBACK_CATEGORY_AR[row.category] || row.category || "رأي"}${row.rating ? ` · ${row.rating}/5` : ""}`),
+        el("span", "", `${FEEDBACK_STATUS_AR[row.status] || row.status || ""} · ${fmtDate(row.created_at)}`),
+      );
+      const meta = [row.page_path, row.scholarship_slug, row.contact_email].filter(Boolean).join(" · ");
+      const form = el("form", "owner-feedback-actions");
+      form.dataset.feedbackId = row.id;
+      const statusLabel = el("label", "", "الحالة");
+      const select = document.createElement("select");
+      select.name = "status";
+      for (const [value, label] of Object.entries(FEEDBACK_STATUS_AR)) {
+        const option = document.createElement("option");
+        option.value = value; option.textContent = label; option.selected = row.status === value;
+        select.append(option);
+      }
+      statusLabel.append(select);
+      const noteLabel = el("label", "", "ملاحظة مالك داخلية");
+      const note = document.createElement("input");
+      note.name = "owner_note"; note.maxLength = 1000; note.value = row.owner_note || "";
+      noteLabel.append(note);
+      const save = el("button", "btn btn-gold", "حفظ");
+      save.type = "submit";
+      const del = el("button", "btn btn-ghost", "حذف الرسالة");
+      del.type = "button"; del.dataset.feedbackDelete = row.id;
+      form.append(statusLabel, noteLabel, save, del);
+      card.append(head, el("p", "", row.message || ""));
+      if (meta) card.append(el("p", "owner-muted", meta));
+      card.append(el("p", "owner-muted", `تنتهي مدة الاحتفاظ: ${fmtDate(row.expires_at)}`), form);
+      return card;
+    }));
+  }
+  async function loadFeedback() {
+    const box = $("ownerFeedback");
+    const message = $("ownerFeedbackMsg");
+    if (!box || !currentOwnerId) return;
+    message.textContent = "جارٍ تحميل آراء التجربة…";
+    try {
+      const rows = await rpc("owner_feedback_queue", {
+        p_status: $("feedbackStatusFilter").value || null,
+        p_limit: 100,
+      });
+      renderFeedback(rows || []);
+      message.textContent = `ظهر ${feedbackRows.length} رأيًا.`;
+    } catch {
+      feedbackRows = [];
+      box.replaceChildren(el("p", "owner-empty", "صندوق الآراء غير مفعّل بعد. يحتاج اعتماد SQL وEdge وسياسة الخصوصية، وباقي لوحة المالك شغالة."));
+      message.textContent = "لم تُحمّل أي رسائل؛ لا ادعاء بأن الفورم يستقبل الآن.";
+    }
+  }
+  function exportFeedbackCsv() {
+    const message = $("ownerFeedbackMsg");
+    if (!feedbackRows.length) { message.textContent = "لا آراء معروضة لتصديرها."; return; }
+    const csv = window.RADAR_FEEDBACK_MODEL?.feedbackCsv(feedbackRows);
+    if (!csv) { message.textContent = "تعذر تجهيز CSV."; return; }
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url; link.download = "scholarship-radar-feedback.csv"; link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    message.textContent = "نزّلت CSV الآراء المعروضة؛ يفتح في Excel.";
+  }
+
   async function rpc(name, args) {
     const { data, error } = await sb.rpc(name, args || {});
     if (error) throw error;
@@ -341,6 +419,7 @@
       renderChanges(changes || []);
       renderActions(actions || []);
       ownerMsg.textContent = "تم تحديث لوحة المالك.";
+      loadFeedback();
     } catch (error) {
       if (seq !== initSeq || ownerId !== currentOwnerId) return;
       ownerMsg.textContent = "";
@@ -413,9 +492,47 @@
   $("ownerRefresh").addEventListener("click", loadDashboard);
   $("reportStatusFilter").addEventListener("change", loadDashboard);
   $("reviewFilter").addEventListener("change", loadDashboard);
+  $("feedbackStatusFilter")?.addEventListener("change", loadFeedback);
+  $("ownerFeedbackRefresh")?.addEventListener("click", loadFeedback);
+  $("ownerFeedbackExport")?.addEventListener("click", exportFeedbackCsv);
+  $("ownerFeedbackPurge")?.addEventListener("click", async () => {
+    if (!window.confirm("تحذف رسائل الآراء المنتهية مدة احتفاظها الآن؟")) return;
+    try {
+      const deleted = await rpc("owner_feedback_purge_expired");
+      $("ownerFeedbackMsg").textContent = `حذفنا ${Number(deleted) || 0} رسالة منتهية.`;
+      await loadFeedback();
+    } catch { $("ownerFeedbackMsg").textContent = "تعذر حذف المنتهي؛ قد يكون صندوق الآراء غير مفعّل بعد."; }
+  });
+  document.addEventListener("click", async (event) => {
+    const button = event.target.closest?.("[data-feedback-delete]");
+    if (!button) return;
+    if (!window.confirm("تحذف رسالة الرأي دي نهائيًا؟")) return;
+    button.disabled = true;
+    try {
+      await rpc("owner_feedback_delete", { p_id: button.dataset.feedbackDelete });
+      await loadFeedback();
+    } catch {
+      $("ownerFeedbackMsg").textContent = "تعذر حذف الرسالة.";
+      button.disabled = false;
+    }
+  });
 
   document.addEventListener("submit", async (event) => {
     const form = event.target;
+    if (form.dataset?.feedbackId) {
+      event.preventDefault();
+      const fd = new FormData(form);
+      try {
+        await rpc("owner_feedback_set_status", {
+          p_id: form.dataset.feedbackId,
+          p_status: fd.get("status"),
+          p_owner_note: String(fd.get("owner_note") || "").slice(0, 1000),
+        });
+        $("ownerFeedbackMsg").textContent = "حفظنا حالة الرأي وملاحظة المالك.";
+        await loadFeedback();
+      } catch { $("ownerFeedbackMsg").textContent = "تعذر حفظ حالة الرأي."; }
+      return;
+    }
     if (form.id === "changeForm") {
       event.preventDefault();
       const fd = new FormData(form);

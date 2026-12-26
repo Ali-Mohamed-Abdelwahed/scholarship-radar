@@ -17,7 +17,9 @@
 <meta name="twitter:card" content="summary">
 <meta name="twitter:title" content="رادار المنح | اعرف المنحة وتابع خطواتك">
 <meta name="twitter:description" content="رادار المنح: تنظيم المنح مع رابط المصدر الرسمي وتاريخ تحديث البيانات ومتابعة خطوات التقديم للطلاب في مصر. نسخة تجريبية محدودة.">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='28' fill='%23102C27'/%3E%3Ccircle cx='32' cy='32' r='20' fill='none' stroke='%23DCE8E1' stroke-width='3'/%3E%3Ccircle cx='32' cy='32' r='11' fill='none' stroke='%23C5A46D' stroke-width='3'/%3E%3Ccircle cx='42' cy='22' r='4' fill='%23C5A46D'/%3E%3C/svg%3E">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="manifest" href="site.webmanifest">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -25,59 +27,147 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js" integrity="sha384-52qrr4g2otI6DO3GY9aVkrMvpcIQmZsUFXzMF3SqV/x7cWDxfdXmNBaNj1lio1MV" crossorigin="anonymous"></script>
 <script src="config.js"></script>
 </head>
-<body data-page="home">
+<body data-page="home" data-home-radar-state="loading">
 <a class="skip" href="#main">تخطَّ إلى المحتوى</a>
 <div class="ambient" aria-hidden="true"><span></span><span></span><span></span></div>
 
-<header class="topbar">
-  <a class="brand" href="index.html" aria-label="رادار المنح — الرئيسية"><span class="brand-mark" aria-hidden="true"><i></i></span><span>رادار المنح<small>Scholarship Radar</small></span></a>
-  <nav aria-label="التنقل الرئيسي">
+<header class="site-header">
+  <a class="brand" href="index.html" aria-label="رادار المنح — الرئيسية"><img class="brand-logo" src="logo.svg" alt="" width="42" height="42" aria-hidden="true"><span class="brand-text">رادار المنح<small>SCHOLARSHIP RADAR</small></span></a>
+  <nav class="primary-nav" aria-label="التنقل الرئيسي">
+    <a data-nav="home" href="index.html">الرئيسية</a>
     <a data-nav="scholarships" href="scholarships.html">المنح</a>
-    <a href="#about">من نحن</a>
-    <a href="#how">كيف يعمل؟</a>
+    <a data-nav="profile" href="profile.html">ملفي</a>
     <a data-nav="pipeline" href="pipeline.html">قائمتي</a>
-    <a data-nav="overview" href="overview.html">رؤية عامة</a>
     <a data-nav="calendar" href="calendar.html">التقويم</a>
     <a data-nav="compare" href="compare.html">المقارنة</a>
-    <a data-nav="profile" href="account.html#profile">ملفي</a>
-    <a data-nav="account" href="account.html">حسابي</a>
-    <a data-nav="terms" href="terms.html">الشروط</a>
-    <a data-nav="privacy" href="privacy.html">الخصوصية</a>
   </nav>
-  <div id="authBox" class="auth-chip"></div>
+  <div id="authBox" class="account-menu-root"></div>
 </header>
 
 <main id="main" tabindex="-1">
 <noscript><section class="noscript-note" aria-label="JavaScript متعطل"><strong>الصفحة دي بتحتاج JavaScript عشان تعرض المنح ومواعيدها.</strong><p>فعّل JavaScript من إعدادات المتصفح أو افتح الموقع من متصفح تاني. مفيش بيانات مخفية عنك؛ كل منحة مصدرها الرسمي مذكور في صفحتها عند التحميل.</p></section></noscript>
-  <section class="hero" id="top">
+  <section class="hero hero--radar-gateway" id="top">
     <div class="hero-copy">
       <p class="badge"><span class="pulse" aria-hidden="true"></span> نسخة تجريبية · 50 مقعدًا فقط</p>
       <h1>الوضوح هو <em>ميزتك</em>.<br>منحتك، مصدرها، وخطوتك التالية.</h1>
       <p class="lead">خصص ملفك مرة، وخلي الرادار يرتب لك المنح المناسبة أوليًا من مصدرها الرسمي وتاريخ آخر تحديث للدفعة وموعدها المؤكد أو المتوقع.</p>
-      <div class="hero-cta hero-paths" aria-label="ابدأ من هنا">
-        <a class="btn btn-gold" id="heroAuthCta" href="account.html#profile">خصص ملفك الدراسي</a>
-        <a class="btn btn-ghost" href="scholarships.html?view=all">استكشف كل المنح</a>
-      </div>
       <form class="hero-search hero-search-secondary" id="heroSearch" role="search">
         <label class="sr-only" for="searchInput">ابحث مباشرة عن منحة</label>
         <input id="searchInput" type="search" placeholder="أو ابحث مباشرة: زراعة، ألمانيا" autocomplete="off">
         <button class="btn btn-gold" type="submit">ابحث</button>
       </form>
-      <p class="fineprint">تقدر تخصص ملفك كزائر على جهازك؛ الحساب في Alpha بالدعوة. تحقق دائمًا من المصدر الرسمي، والتوافق الأولي لا يضمن القبول.</p>
+      <div class="hero-cta hero-paths" aria-label="ابدأ من هنا">
+        <a class="btn btn-gold" id="heroAuthCta" href="profile.html">خصص ملفك الدراسي</a>
+        <a class="btn btn-ghost" href="scholarships.html?view=all">استكشف كل المنح</a>
+      </div>
     </div>
-    <div class="radar" aria-hidden="true">
-      <div class="radar-rings"></div>
-      <div class="radar-sweep"></div>
-      <span class="blip b1"></span><span class="blip b2"></span>
-      <div class="radar-core">◎</div>
-      <div class="radar-card rc1"><strong>موعد مؤكد</strong><small>من المصدر الرسمي</small></div>
-      <div class="radar-card rc2"><strong>خطوتك التالية</strong><small>في قائمتك الشخصية</small></div>
-    </div>
+      <div class="home-radar-visual">
+        <div class="home-radar-stage" id="homeRadarStage" role="group" aria-label="رادار تفاعلي: نقاط الدول الأقرب لملفك">
+          <svg class="home-radar-svg" viewBox="0 0 520 520" aria-hidden="true" focusable="false">
+            <defs>
+              <radialGradient id="homeRadarDepth" cx="42%" cy="34%" r="72%">
+                <stop offset="0%" stop-color="#2b7a63" stop-opacity=".95"></stop>
+                <stop offset="48%" stop-color="#17483c" stop-opacity=".98"></stop>
+                <stop offset="100%" stop-color="#081d18"></stop>
+              </radialGradient>
+              <linearGradient id="homeRadarSweepGradient" x1="0" y1="0" x2="1" y2="0">
+                <stop offset="0%" stop-color="#f2d492" stop-opacity="0"></stop>
+                <stop offset="72%" stop-color="#f2d492" stop-opacity=".16"></stop>
+                <stop offset="100%" stop-color="#f2d492" stop-opacity=".62"></stop>
+              </linearGradient>
+              <filter id="homeRadarGlow" x="-40%" y="-40%" width="180%" height="180%">
+                <feGaussianBlur stdDeviation="7" result="blur"></feGaussianBlur>
+                <feMerge><feMergeNode in="blur"></feMergeNode><feMergeNode in="SourceGraphic"></feMergeNode></feMerge>
+              </filter>
+            </defs>
+            <ellipse class="home-radar-ground-shadow" cx="260" cy="492" rx="214" ry="27"></ellipse>
+            <circle class="home-radar-back-offset" cx="270" cy="270" r="238"></circle>
+            <path class="home-radar-lower-side" d="M42 318a238 238 0 0 0 436 0l-8 14a226 226 0 0 1-420 0Z"></path>
+            <circle class="home-radar-disc" cx="260" cy="260" r="238" fill="url(#homeRadarDepth)"></circle>
+            <circle class="home-radar-rim-outer" cx="260" cy="260" r="236"></circle>
+            <circle class="home-radar-rim-inner" cx="260" cy="260" r="231"></circle>
+            <ellipse class="home-radar-glass-radial" cx="196" cy="132" rx="176" ry="92" transform="rotate(-22 196 132)"></ellipse>
+            <path class="home-radar-inset-curve inset-top" d="M76 178c72-74 296-74 368 0"></path>
+            <path class="home-radar-inset-curve inset-bottom" d="M70 348c78 82 302 82 380 0"></path>
+            <g class="home-radar-depth-rings" fill="none">
+              <ellipse cx="260" cy="260" rx="232" ry="218"></ellipse>
+              <ellipse cx="260" cy="260" rx="188" ry="174"></ellipse>
+              <ellipse cx="260" cy="260" rx="142" ry="130"></ellipse>
+              <ellipse cx="260" cy="260" rx="94" ry="85"></ellipse>
+              <ellipse cx="260" cy="260" rx="48" ry="43"></ellipse>
+            </g>
+            <g class="home-radar-grid" aria-hidden="true">
+              <path d="M260 24v472M24 260h472M92 92l336 336M428 92L92 428"></path>
+              <path class="home-radar-orbit" d="M62 344c74 74 322 74 396 0M62 176c74-74 322-74 396 0"></path>
+            </g>
+            <path class="home-radar-sweep-shape" d="M260 260 L260 28 A232 232 0 0 1 424 96 Z" fill="url(#homeRadarSweepGradient)"></path>
+            <ellipse class="home-radar-glass-highlight" cx="188" cy="126" rx="154" ry="70" transform="rotate(-24 188 126)"></ellipse>
+            <path class="home-radar-rim-arc" d="M74 356a214 214 0 0 0 372 0"></path>
+            <g class="home-radar-ticks" aria-hidden="true">
+              <path d="M260 18v22M260 480v22M18 260h22M480 260h22M89 89l16 16M415 415l16 16M431 89l-16 16M105 415l-16 16"></path>
+            </g>
+            <circle class="home-radar-halo" cx="260" cy="260" r="58" ></circle>
+          </svg>
+          <div class="home-radar-sweep" aria-hidden="true"></div>
+          <div class="home-radar-blips" id="homeRadarBlips"></div><p class="home-radar-selection-note" id="homeRadarSelectionNote" role="status" aria-live="polite" hidden></p>
+          <a class="home-radar-core" id="homeRadarCore" href="profile.html" aria-label="افتح ملفك الدراسي">
+            <span class="home-radar-core-mark" aria-hidden="true"><svg viewBox="0 0 48 48" focusable="false"><circle cx="24" cy="16" r="8"></circle><path d="M8 42c2.5-9 8-13.5 16-13.5S37.5 33 40 42Z"></path></svg></span>
+            <strong id="homeRadarCoreTitle">ملفك</strong>
+            <small id="homeRadarCoreText"></small>
+          </a>
+          <div class="home-radar-legend" aria-hidden="true"><span>أقرب للداخل = توافق أولي أعلى</span><span>الموضع بصري فقط، لا قرب جغرافي ولا احتمال قبول</span></div>
+        </div>
+        <div class="home-radar-chooser" id="homeRadarChooser" role="menu" aria-label="اختر منحة من نفس الدولة" hidden></div>
+        <div class="home-radar-pedestal" aria-hidden="true">
+          <span class="home-radar-pedestal-layer layer-top"></span>
+          <span class="home-radar-pedestal-layer layer-mid"></span>
+          <span class="home-radar-pedestal-layer layer-base"></span>
+          <span class="home-radar-pedestal-reflection"></span>
+        </div>
+        <div class="home-radar-profile-card" id="homeRadarProfileCard">
+          <span class="home-radar-profile-icon" aria-hidden="true"><svg viewBox="0 0 48 48" focusable="false"><circle cx="24" cy="16" r="8"></circle><path d="M8 42c2.5-9 8-13.5 16-13.5S37.5 33 40 42Z"></path></svg></span>
+          <span class="home-radar-profile-copy">
+            <strong id="homeRadarProfileTitle">بنقرأ ملفك</strong>
+            <small id="homeRadarProfileText">جارٍ تجهيز حالة الرادار…</small>
+            <span class="home-radar-profile-progress" aria-hidden="true"><i id="homeRadarProfileProgress"></i></span>
+          </span>
+          <a class="home-radar-profile-action" id="homeRadarProfileAction" href="profile.html">ملفك</a>
+        </div>
+      </div>
+      <p class="fineprint hero-helper">ملفك كزائر يبقى على جهازك؛ الحساب بالدعوة، والتوافق الأولي لا يضمن القبول.</p>
   </section>
 
 
-  <section class="nearest card" aria-labelledby="nearest-title"><div class="section-head"><div><p class="eyebrow">على الرادار</p><h2 id="nearest-title">أقرب 3 مواعيد</h2></div><a class="btn btn-ghost" href="scholarships.html">كل المنح</a></div><p class="section-note">المؤكد والمتوقع موسومان بوضوح؛ المتوقع لم يُعلن رسميًا بعد.</p><div id="nearestDeadlines" class="nearest-grid" aria-live="polite"><p class="msg">جارٍ تحميل أقرب المواعيد…</p></div></section>
-  <section class="trust-strip" aria-label="مؤشرات الثقة وتحديث البيانات">
+  <!-- Home radar gateway (branch B): ChatGPT concept direction adapted in code: Emerald Intelligence x
+       Golden Opportunity, glass dome + layered pedestal. Visual layers
+       stay separated so geometry can change without touching selection
+       logic or accessibility contracts. -->
+  <section class="home-radar" id="homeRadar" data-state="loading" aria-labelledby="home-radar-title">
+    <div class="home-radar-head">
+      <div>
+        <p class="eyebrow">رادار ملفك</p>
+        <h2 id="home-radar-title">أقرب 3 لملفك أوليًا</h2>
+        <p>الرادار بوابة ملفك: لو ملفك كافٍ، يرتب أقرب المنح من بياناتك الحالية بالتوافق الأولي ثم الموعد والتمويل. دي بداية مراجعة، مش حكم أهلية ولا وعد قبول.</p>
+      </div>
+      <a class="btn btn-ghost home-radar-all" href="scholarships.html">شوف كل المنح وأسباب الاستبعاد</a>
+    </div>
+    <p class="home-radar-status" id="homeRadarStatus" role="status" aria-live="polite">جارٍ تجهيز رادار ملفك…</p>
+    <div class="home-radar-layout">
+      <div class="home-radar-results" id="homeRadarResults">
+        <div class="home-radar-empty">
+          <strong>بنجهز الرادار من ملفك</strong>
+          <p>لو JavaScript متعطل، تقدر تكمل ملفك أو تتصفح كل المنح من الروابط فوق.</p>
+          <a class="btn btn-gold" href="profile.html">خصص ملفك الدراسي</a>
+        </div>
+      </div>
+    </div>
+    <p class="home-radar-follow-msg" id="homeRadarFollowMsg" role="status" aria-live="polite"></p>
+    <p class="home-radar-method">طريقة الاختيار: ملف كافٍ أولًا، ثم توافق أولي لا يقل عن 50% للمستويات المعروفة، واستبعاد المواعيد المنتهية صراحة، والترتيب بالتوافق ثم التمويل والموعد. «أخرى» مستوى غير مقاس، فلا نخفي المنح باسمه. موضع النقطة بصري للتمييز فقط، لا يعني قربًا جغرافيًا أو احتمال قبول. راجع دائمًا المصدر الرسمي والشروط الكاملة.</p>
+  </section>
+
+  <section class="nearest card" aria-labelledby="nearest-title"><div class="section-head"><div><p class="eyebrow">حسب التاريخ فقط، لا حسب ملفك</p><h2 id="nearest-title">أقرب 3 مواعيد إغلاق</h2></div><a class="btn btn-ghost" href="scholarships.html">كل المنح</a></div><p class="section-note">دي أقرب مواعيد في الكتالوج كله، وممكن تختلف عن أقرب 3 لملفك فوق. المؤكد والمتوقع موسومان بوضوح؛ المتوقع لم يُعلن رسميًا بعد.</p><div id="nearestDeadlines" class="nearest-grid" aria-live="polite"><p class="msg">جارٍ تحميل أقرب المواعيد…</p></div></section>
+  <div class="home-section-head"><p class="eyebrow">لماذا رادار المنح؟</p><h2>وضوح قبل أي خطوة</h2></div>
+  <section class="trust-strip" aria-label="لماذا رادار المنح: مؤشرات الثقة وتحديث البيانات">
     <div><strong>مصدر رسمي</strong><span>رابط الجهة المانحة عند توفره في البطاقة</span></div>
     <div><strong>تاريخ آخر تحديث للبيانات عند نشره</strong><span>تحديث دفعة ظاهر بجانب الموعد عند توفره؛ تحقق من المصدر الرسمي قبل التقديم</span></div>
     <div><strong>مؤكد أم متوقع؟</strong><span>نفرّق بينهما بوضوح، بلا تجميل</span></div>
@@ -93,29 +183,69 @@
       <li><span class="step-num">3</span><h3>تابع وجهّز</h3><p>أضف المنحة إلى قائمتك الخاصة وتابع مستنداتك وخطوتك التالية حتى التقديم.</p></li>
     </ol>
   </section>
-
-
-  <section id="about" class="about-radar card" aria-labelledby="about-title">
-    <p class="eyebrow">من نحن</p>
-    <h2 id="about-title">ليه عملت رادار المنح؟</h2>
-    <p>بدأ رادار المنح من سؤال بسيط: ليه ممكن فرصة كويسة تضيع لمجرد إن الطالب عرفها متأخر أو ما فهمش مستنداتها من بدري؟ أنا علي، طالب علوم وتكنولوجيا الأغذية في الأزهر، وجمعت هنا المنح بمصدرها الرسمي وتاريخ آخر تحديث للدفعة والمؤكد من المتوقع، مع المستندات والوقت المقترح لبدء كل مستند.</p>
-    <p>الرادار مش جهة مانحة ولا مكتب تقديم ولا وعد بالقبول أو التمويل؛ هو مساحة عربية هادية تساعدك تبدأ بدري وتقرر بوضوح.</p>
-    <p>ولو جربت الرادار، يسعدني جدًا تبعتلي رأيك على الميل: إيه اللي سهّل عليك؟ وإيه اللي لخبطك أو نفسك يتحسن؟ دي لسه التجربة الأولية، وأنا مستني رأيك بحماس جدًا، لأن كل ملاحظة منك هتساعدني أخلي الرادار أنفع وأسهل للي هيستخدمه بعدك.</p>
-    <p class="about-feedback"><a class="about-feedback-link" href="mailto:alimohamedga7ed@gmail.com?subject=%D8%B1%D8%A3%D9%8A%D9%8A%20%D9%81%D9%8A%20%D8%A7%D9%84%D8%AA%D8%AC%D8%B1%D8%A8%D8%A9%20%D8%A7%D9%84%D8%A3%D9%88%D9%84%D9%8A%D8%A9%20%D9%84%D8%B1%D8%A7%D8%AF%D8%A7%D8%B1%20%D8%A7%D9%84%D9%85%D9%86%D8%AD">ابعت رأيك إلى <span dir="ltr">alimohamedga7ed@gmail.com</span></a></p>
-    <p class="waitlist-note"><strong>معكش كود دعوة؟</strong> تقدر تتصفح وتكمل ملفك كزائر الآن. قائمة الانتظار بالبريد لم تُفعّل بعد؛ لن نجمع بريدك قبل وجود حفظ آمن وسياسة احتفاظ وإلغاء واضحة.</p>
+  <div class="about-feedback-grid">
+  <section class="about-teaser card" aria-labelledby="about-teaser-title">
+    <div>
+      <p class="eyebrow">من نحن</p>
+      <h2 id="about-teaser-title">ليه عملت رادار المنح؟</h2>
+      <p>لأن فرصة كويسة ممكن تضيع لمجرد إن الطالب عرفها متأخر أو ما فهمش مستنداتها من بدري. الرادار بيجمع المنحة ومصدرها الرسمي وموعدها المؤكد أو المتوقع وخطوتك التالية في مكان عربي واحد، بلا وعد بالقبول أو التمويل.</p>
+    </div>
+    <div class="about-teaser-actions">
+      <a class="btn btn-gold" href="about.html">اقرأ القصة كاملة</a>
+      <a class="btn btn-ghost" href="feedback.html">ابعت رأيك في التجربة</a>
+    </div>
   </section>
+  <section class="feedback-teaser card" aria-labelledby="feedback-teaser-title">
+    <div>
+      <p class="eyebrow">رأيك يفرق</p>
+      <h2 id="feedback-teaser-title">جرّبت الرادار؟ قولّنا إيه اللي نفعك وإيه اللي وقفك</h2>
+      <p>رأيك في التجربة الأولية بيساعدنا نرتّب الأولويات ونصلّح اللي يلخبطك فعلًا. ابعته من فورم الآراء؛ لا تبعت كلمة سر أو مستندات حساسة.</p>
+    </div>
+    <div class="about-teaser-actions">
+      <a class="btn btn-gold" href="feedback.html">ابعت رأيك</a>
+      <a class="btn btn-ghost" href="about.html">اعرف القصة</a>
+    </div>
+  </section>
+  </div>
 </main>
 
-<footer>
-  <span class="brand-mark small" aria-hidden="true"><i></i></span>
-  <p>رادار المنح · نسخة تجريبية محدودة · تحقق دائمًا من المصدر الرسمي قبل التقديم.</p>
-  <nav class="footer-info" aria-label="روابط معلومات"><a href="index.html#about">من نحن</a><a href="index.html#how">كيف يعمل؟</a><a href="overview.html">رؤية عامة</a><a href="terms.html">الشروط</a><a href="privacy.html">الخصوصية</a></nav>
+<footer class="site-footer">
+  <div class="footer-grid">
+    <div class="footer-brand">
+      <a class="brand footer-brand-link" href="index.html" aria-label="رادار المنح — الرئيسية"><img class="brand-logo" src="logo.svg" alt="" width="42" height="42" aria-hidden="true"><span class="brand-text">رادار المنح<small>SCHOLARSHIP RADAR</small></span></a>
+      <p>مساحة عربية هادية لتنظيم المنح من مصدرها الرسمي، بموعد مؤكد أو متوقع وخطوة تالية واضحة. نسخة تجريبية محدودة، وتحقق دائمًا من المصدر الرسمي قبل التقديم.</p>
+    </div>
+    <nav class="footer-column" aria-label="استكشف رادار المنح">
+      <h2>استكشف</h2>
+      <a href="scholarships.html">المنح</a>
+      <a href="profile.html">ملفي الدراسي</a>
+      <a href="pipeline.html">قائمتي</a>
+      <a href="calendar.html">التقويم</a>
+      <a href="compare.html">المقارنة</a>
+    </nav>
+    <nav class="footer-column footer-info" aria-label="روابط معلومات">
+      <h2>معلومات</h2>
+      <a href="about.html">من نحن</a>
+      <a href="feedback.html">ابعت رأيك</a>
+      <a href="index.html#how">كيف يعمل؟</a>
+      <a href="overview.html">رؤية عامة</a>
+      <a href="terms.html">الشروط</a>
+      <a href="privacy.html">الخصوصية</a>
+      <a href="contact.html">التواصل والحذف</a>
+    </nav>
+  </div>
 </footer>
 <nav class="bottom-nav" aria-label="تنقل سريع">
-  <a data-nav="scholarships" href="scholarships.html">المنح</a><a data-nav="profile" href="account.html#profile">ملفي</a><a data-nav="pipeline" href="pipeline.html">قائمتي</a><a data-nav="calendar" href="calendar.html">التقويم</a><a data-nav="compare" href="compare.html">المقارنة</a></nav>
+  <a data-nav="scholarships" href="scholarships.html"><span class="bottom-nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5Z"/><path d="M4 18V5.5M8 7h8M8 11h6"/></svg></span><span class="bottom-nav-label">المنح</span></a>
+  <a data-nav="profile" href="profile.html"><span class="bottom-nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="8" r="3.5"/><path d="M5 20c1.2-3.6 3.6-5.4 7-5.4s5.8 1.8 7 5.4"/></svg></span><span class="bottom-nav-label">ملفي</span></a>
+  <a data-nav="pipeline" href="pipeline.html"><span class="bottom-nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7 4h10v16l-5-3.4L7 20Z"/><path d="M10 8h4"/></svg></span><span class="bottom-nav-label">قائمتي</span></a>
+  <a data-nav="calendar" href="calendar.html"><span class="bottom-nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="4" y="6" width="16" height="14" rx="2"/><path d="M8 4v4M16 4v4M4 11h16M8 15h.01M12 15h.01M16 15h.01"/></svg></span><span class="bottom-nav-label">التقويم</span></a>
+  <a data-nav="compare" href="compare.html"><span class="bottom-nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M8 4v16M16 4v16M4 8h4M4 16h4M16 8h4M16 16h4"/></svg></span><span class="bottom-nav-label">المقارنة</span></a>
+</nav>
 <script src="guides.js"></script>
 <script src="shell.js"></script>
 <script src="radar-core.js"></script>
+<script src="profile-model.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

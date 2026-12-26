@@ -32,7 +32,7 @@ async function queryPublicScholarships(buildQuery) {
 
 const $ = (id) => document.getElementById(id);
 const RESEND_COOLDOWN_SECONDS = 60;
-const STAGE_LABELS = { interested: "مهتم", preparing: "أجهّز", applied: "قدّمت", result: "النتيجة" };
+const STAGE_LABELS = { interested: "محفوظة", preparing: "أستعد", applied: "تقدمت", result: "النتيجة" };
 
 let user = null;
 let cyclesByScholarship = new Map();
@@ -45,6 +45,8 @@ let compareIds = new Set();
 let documentChecks = {};
 let lastPipeline = null; // { data, byCycle } for calendar refresh
 let calendarCursor = null; // Date at first day of shown month
+let calendarSelectedDay = null;
+let calendarLoadError = false;
 let allScholarships = [];
 let activeFilter = "";
 let catalogViewExplicit = null; // "fit" | "all" | null (profile default)
@@ -87,7 +89,7 @@ function safeUrl(value) {
   }
 }
 
-const DATE_FMT = new Intl.DateTimeFormat("ar-EG", { dateStyle: "medium", timeZone: "Africa/Cairo" });
+const DATE_FMT = new Intl.DateTimeFormat("ar-EG-u-nu-latn", { day: "numeric", month: "long", year: "numeric", timeZone: "Africa/Cairo" });
 const CAIRO_WALL_FMT = new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Cairo", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" });
 const CAIRO_DAY_FMT = new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Cairo", year: "numeric", month: "2-digit", day: "2-digit" });
 function dateFmt(value) {
@@ -228,6 +230,7 @@ function handleGuestExport() {
     warning: guestNoticeText(),
     guest_pipeline: readGuestPipeline(),
     profile_local: plainObject(readLocal("radar-profile-local:guest", {})),
+    profile_extended: plainObject(readLocal("radar-profile-extended:guest", {})),
     compare_ids: sanitizeCompareIds(readLocal("radar-compare:guest", [])),
     document_checks: plainObject(readLocal("radar-document-checks:guest", {})),
     notes: plainObject(readLocal("radar-notes:guest", {})),
@@ -282,7 +285,11 @@ function clearGuestPipeline() {
   return true;
 }
 function loadLocalState() {
-  profile = plainObject(readScoped("radar-profile-local", {}, plainObject));
+  const localCore = plainObject(readScoped("radar-profile-local", {}, plainObject));
+  const localExtended = plainObject(readScoped("radar-profile-extended", {}, plainObject));
+  profile = window.RADAR_PROFILE_MODEL
+    ? window.RADAR_PROFILE_MODEL.sanitizeProfile({ ...localCore, ...localExtended })
+    : { ...localCore, ...localExtended };
   compareIds = new Set(sanitizeCompareIds(readScoped("radar-compare", [], sanitizeCompareIds)));
   documentChecks = plainObject(readScoped("radar-document-checks", {}, plainObject));
   documentPassport = plainObject(readScoped("radar-document-passport", {}, plainObject));
@@ -384,6 +391,8 @@ function renderFilterState(resultCount, forceSearching=false){
     rc.textContent=searching?`${resultCount} منحة مطابقة`:`${resultCount} منحة منشورة`;
   }
   const apply=$("applyFilters");if(apply&&Number.isInteger(resultCount))apply.textContent=`عرض النتائج (${resultCount})`;
+  const clear=$("clearCatalogFilters");
+  if(clear){const has=Boolean($("searchInput")?.value.trim()||activeFilter||entries.length);clear.classList.toggle("hidden",!has);clear.onclick=clearAllFilters;}
 }
 function syncFilterInputs(){
   const map={country:"filterCountry",degree:"filterDegree",field:"filterField",funding:"filterFunding",language:"filterLanguage",status:"filterStatus",fit:"filterFit"};
@@ -468,9 +477,30 @@ function compatibility(s, cycle) {
   else reasons.push("نوع التمويل غير مصنف بوضوح (+0).");
 
   const completed = readiness.completed;
-  reasons.push(`اكتمال ملفك ${completed}/7؛ لا يضيف نقاطًا للتوافق، لكنه يجعل التقدير أدق.`);
-  reasons.push("شروط مثل المعدل واللغة والعمر لا تُحسب رقميًا هنا لعدم نشر حدودها المنظمة؛ راجع شروط الأهلية والمصدر الرسمي.");
-  return { score: Math.min(100, Math.round(score / 90 * 100)), reasons, provisional: completed < 7, needsProfile: false, completed };
+  reasons.push(`اكتمال الحقول الأساسية ${completed}/7؛ لا يضيف نقاطًا للتوافق، لكنه يجعل التقدير أدق.`);
+  let assessment = null;
+  if (window.RADAR_PROFILE_MODEL?.assessScholarship) {
+    assessment = window.RADAR_PROFILE_MODEL.assessScholarship(
+      profile, s, cycle,
+      documentsByScholarship.get(s.id) || [],
+      eligibilityByScholarship.get(s.id) || [],
+      {
+        matchesLevel: radarCore.matchesLevel,
+        matchesText: radarCore.matchesSearchText,
+      },
+    );
+    reasons.push(...assessment.summary);
+  } else {
+    reasons.push("شروط مثل المعدل واللغة والعمر لا تُحسب رقميًا هنا لعدم نشر حدودها المنظمة؛ راجع شروط الأهلية والمصدر الرسمي.");
+  }
+  return {
+    score: Math.min(100, Math.round(score / 90 * 100)),
+    reasons,
+    provisional: completed < 7 || Boolean(assessment?.unknowns?.length),
+    needsProfile: false,
+    completed,
+    assessment,
+  };
 }
 function eligibilityReasons(s) {
   const labels = { nationality: "الجنسية", graduation: "سنة التخرج", english: "الإنجليزية", grade_min: "الحد الأدنى للمعدل", age_max: "الحد الأقصى للعمر", specialization: "التخصص", advisory: "شرط إرشادي" };
@@ -497,12 +527,41 @@ function emptyState(title, body, linkText, href) {
   return box;
 }
 
-function errorState(title, body, onRetry) {
-  const box = emptyState(title, body);
-  const retry = el("button", "btn btn-ghost retry-btn", "حاول مرة أخرى");
-  retry.type = "button";
-  retry.addEventListener("click", onRetry);
-  box.append(document.createElement("br"), retry);
+function skeletonCards(count = 3, label = "جارٍ التحميل", variant = "result") {
+  const box = el("div", `skeleton-grid skeleton-${variant}`);
+  box.setAttribute("role", "status");
+  box.setAttribute("aria-label", label);
+  const lines = {
+    result: ["badge", "title", "title-short", "meta", "meta-short", "actions"],
+    profile: ["avatar", "title", "meta", "meter", "meta-short", "actions"],
+    detail: ["badge", "title", "meta", "panel", "panel-short", "actions"],
+    list: ["journey", "title", "meta", "meta-short", "actions"],
+    calendar: ["toolbar", "weekdays", "days", "days", "panel"]
+  }[variant] || ["badge", "title", "meta", "actions"];
+  for (let i = 0; i < count; i++) {
+    const card = el("span", `skeleton-card skeleton-card-${variant}`);
+    card.setAttribute("aria-hidden", "true");
+    for (const line of lines) card.append(el("i", `skeleton-line skeleton-${line}`));
+    box.append(card);
+  }
+  return box;
+}
+function errorState(title, body, onRetry, note = "") {
+  const box = el("div", "empty error-state");
+  box.setAttribute("role", "alert");
+  const icon = el("span", "error-state-icon");
+  icon.setAttribute("aria-hidden", "true");
+  icon.innerHTML = '<svg viewBox="0 0 24 24" focusable="false"><path d="M12 3 2.8 20h18.4L12 3Z"/><path d="M12 9v5M12 17.2h.01"/></svg>';
+  const copy = el("div", "error-state-copy");
+  copy.append(el("strong", "", title), el("p", "", body));
+  if (note) copy.append(el("small", "error-state-note", note));
+  box.append(icon, copy);
+  if (onRetry) {
+    const retry = el("button", "btn btn-ghost retry-btn", "حاول مرة أخرى");
+    retry.type = "button";
+    retry.addEventListener("click", onRetry);
+    box.append(retry);
+  }
   return box;
 }
 
@@ -517,10 +576,12 @@ async function loadScholarships() {
   }
   if (loadingScholarships) return;
   loadingScholarships = true;
+  homeRadarLoadError = false;
+  if (PAGE === "home") renderHomeRadar();
   if (msg) msg.textContent = "جارٍ تحميل المنح…";
   cards?.setAttribute("aria-busy", "true");
   if (!scholarshipsLoaded && cards) {
-    cards.replaceChildren(emptyState("جارٍ التحميل…", "نقرأ المنح المنشورة من قاعدة البيانات."));
+    cards.replaceChildren(skeletonCards(6, "جارٍ تحميل المنح", "result"));
   }
   try {
     const [s, c, req, docs, rules] = await Promise.all([
@@ -557,9 +618,12 @@ async function loadScholarships() {
     populateFilterOptions();
     renderCards();
     renderNearest();
+    if (PAGE === "home") renderHomeRadar();
     if (["scholarships","pipeline","calendar"].includes(PAGE)) loadPipeline();
   } catch (error) {
     console.error(error);
+    homeRadarLoadError = true;
+    if (PAGE === "home") renderHomeRadar();
     if (msg) msg.textContent = "تعذر تحميل المنح الآن.";
     $("nearestDeadlines")?.replaceChildren(errorState("تعذر تحميل أقرب المواعيد","تحقق من اتصالك ثم حاول مرة أخرى.",()=>loadScholarships()));
     cards?.replaceChildren(
@@ -665,10 +729,663 @@ function fitExclusionText(counts) {
   if (counts.expired) parts.push(`موعد منتهٍ ${counts.expired}`);
   return parts.length ? `بره الترشيح الأولي: ${parts.join("، ")} (الأسباب قد تتداخل).` : "";
 }
+
+/* ---------- Home radar gateway (branch B) ----------
+   Selection reuses compatibility()/fitAssessment() so the home radar can
+   never invent a second scoring system. The visual is CSS/SVG only:
+   transform/opacity sweep, no canvas loop and no network writes. */
+let homeRadarAuthResolved = !sb;
+let homeRadarProfileLoaded = !sb;
+let homeRadarLoadError = false;
+let homeRadarCompletedScanKey = "";
+let homeRadarScanTimer = null;
+let homeRadarSelectedCountry = "";
+
+function homeRadarPrimaryCountry(scholarship) {
+  const label = countryLabel(scholarship?.country).split("/")[0].trim();
+  return label || "الدولة غير معلنة";
+}
+function homeRadarDetailHref(id) {
+  const href = detailHref(id);
+  return /^scholarship\.html\?id=\d+(?:&return=[^#]*)?$/.test(href) ? href : "scholarships.html?view=all";
+}
+function homeRadarFundingRank(scholarship) {
+  return { full: 3, tuition_plus: 2, partial: 1 }[scholarship?.funding_type] || 0;
+}
+function homeRadarSort(a, b) {
+  const scoreDiff = (b.match.score ?? -1) - (a.match.score ?? -1);
+  if (scoreDiff) return scoreDiff;
+  const fundingDiff = homeRadarFundingRank(b.s) - homeRadarFundingRank(a.s);
+  if (fundingDiff) return fundingDiff;
+  const aDeadline = a.deadline ? a.deadline.getTime() : Infinity;
+  const bDeadline = b.deadline ? b.deadline.getTime() : Infinity;
+  if (aDeadline !== bDeadline) return aDeadline - bDeadline;
+  return String(a.s.name || "").localeCompare(String(b.s.name || ""), "ar");
+}
+function homeRadarSelection(nowMs = Date.now()) {
+  const items = allScholarships.map((s) => {
+    const cycle = firstCycle(s);
+    const match = compatibility(s, cycle);
+    const fit = fitAssessment(s, cycle, nowMs);
+    const deadline = deadlineOf(cycle);
+    return { s, cycle, match, fit, deadline, expired: Boolean(deadline && deadline.getTime() < nowMs) };
+  });
+  const isOther = profile.target_level === "other";
+  const pool = items.filter((item) => !item.expired && (isOther || item.fit.fit)).sort(homeRadarSort);
+  const top = pool.slice(0, 3);
+  const topIds = new Set(top.map((item) => item.s.id));
+  const alternatives = items
+    .filter((item) => !item.expired && !topIds.has(item.s.id))
+    .sort(homeRadarSort)
+    .slice(0, 3);
+  const assessments = new Map(items.map((item) => [item.s.id, item.fit]));
+  return { items, pool, top, alternatives, isOther, reasonCounts: fitReasonCounts(assessments) };
+}
+function homeRadarReasonText(item) {
+  const positive = (item.match.reasons || [])
+    .filter((reason) => /\(\+\d+\)/.test(reason))
+    .map((reason) => reason.replace(/\s*\([+]?\d+\)\.?$/, ""))
+    .slice(0, 2);
+  if (positive.length) return positive.join("؛ ") + ".";
+  return "ظهرت ضمن الأقرب رقميًا من بيانات ملفك الحالية، لكن أسباب الملاءمة الصريحة محدودة؛ راجع الشروط قبل الاعتماد عليها.";
+}
+function homeRadarUnknowns(item) {
+  const unknowns = [];
+  if (profile.target_level === "other") unknowns.push("المستوى المستهدف «أخرى» غير مقاس في المؤشر، فالترتيب ناقص عنصر المستوى.");
+  if (!item.cycle) unknowns.push("لا توجد دورة تقديم منشورة حاليًا، فالموعد غير معروف.");
+  else if (item.cycle.status !== "confirmed") unknowns.push("الموعد متوقع ولم يُعلن رسميًا بعد.");
+  const funding = radarCore.fundingArabic ? radarCore.fundingArabic(item.s) : null;
+  if (!item.s.funding_type) unknowns.push("نوع التمويل غير معلن في البيانات المنظمة.");
+  else if (funding?.unknown?.length) unknowns.push(`تفاصيل تغطية غير معلنة: ${funding.unknown.slice(0, 3).join("، ")}.`);
+  if (!(eligibilityByScholarship.get(item.s.id) || []).length) {
+    unknowns.push("قواعد الأهلية المنظمة غير منشورة هنا؛ حدود المعدل واللغة والعمر تحتاج تحققًا من المصدر الرسمي.");
+  }
+  if (!safeUrl(item.s.official_url)) unknowns.push("رابط المصدر الرسمي غير متاح في البيانات الحالية.");
+  return [...new Set(unknowns)].slice(0, 3);
+}
+function homeRadarCard(item, rank) {
+  const country = homeRadarPrimaryCountry(item.s);
+  const card = el("article", "home-radar-card");
+  card.id = `home-radar-card-${item.s.id}`;
+  card.tabIndex = -1;
+  card.dataset.countryKey = country;
+  card.dataset.scholarshipId = String(item.s.id);
+  const top = el("div", "home-radar-card-top");
+  top.append(
+    el("span", "home-radar-rank", `الأقرب ${rank}`),
+    el("span", "home-radar-score", profile.target_level === "other"
+      ? "المستوى غير مقاس · ترتيب أولي"
+      : `توافق أولي ${item.match.score}%`),
+    el("span", `status ${item.cycle?.status === "confirmed" ? "confirmed" : "expected"}`,
+      !item.cycle ? "لا دورة منشورة" : item.cycle.status === "confirmed" ? "موعد مؤكد" : "موعد متوقع"),
+  );
+  const title = el("h3", "", item.s.name || "منحة");
+  const meta = el("p", "home-radar-card-meta",
+    [countryLabel(item.s.country), levelLabel(item.s.level), item.s.provider].filter(Boolean).join(" · "));
+  const facts = el("dl", "home-radar-facts");
+  const factRows = [
+    ["الدولة", countryLabel(item.s.country)],
+    ["آخر موعد", item.cycle
+      ? `${dateFmt(item.cycle.closes_at_effective || item.cycle.closes_on)} · ${countdownText(item.cycle)}`
+      : "غير معلن لعدم وجود دورة منشورة"],
+    ["التمويل", fundingSummary(item.s)],
+  ];
+  for (const [label, value] of factRows) {
+    const row = el("div");
+    row.append(el("dt", "", label), el("dd", "", value));
+    facts.append(row);
+  }
+  const reason = el("p", "home-radar-reason");
+  reason.append(el("strong", "", "ليه ظهرت؟ "), document.createTextNode(homeRadarReasonText(item)));
+  const unknowns = homeRadarUnknowns(item);
+  const unknownBox = el("div", "home-radar-unknowns");
+  unknownBox.append(el("strong", "", "غير معروف / يحتاج تحقق"));
+  const unknownList = el("ul");
+  for (const text of unknowns.length ? unknowns : ["الشروط التفصيلية والمستندات والمبالغ في المصدر الرسمي."]) {
+    unknownList.append(el("li", "", text));
+  }
+  unknownBox.append(unknownList);
+  const actions = el("div", "home-radar-actions");
+  const detail = el("a", "btn btn-gold", "عرض التفاصيل");
+  detail.href = homeRadarDetailHref(item.s.id);
+  actions.append(detail);
+  if (item.cycle) {
+    const follow = el("button", "btn btn-ghost home-radar-follow", "تابع هذه المنحة");
+    follow.type = "button";
+    follow.dataset.add = String(item.cycle.id);
+    follow.setAttribute("aria-pressed", pipelineByCycle.has(Number(item.cycle.id)) ? "true" : "false");
+    actions.append(follow);
+  } else {
+    actions.append(el("span", "home-radar-no-cycle", "المتابعة تتاح عند نشر دورة تقديم."));
+  }
+  card.append(top, title, meta, facts, reason, unknownBox, actions);
+  return card;
+}
+function homeRadarAlternatives(items) {
+  if (!items.length) return null;
+  const box = el("div", "home-radar-alternatives");
+  box.append(el("h3", "", "بدائل للمراجعة، مش ترشيح"),
+    el("p", "", "دي أقرب بدائل رقميًا بعد اللي ظهر، لكنها لم تعدّ حد الترشيح أو ناقصها عنصر مهم. راجع سبب عدم ظهورها قبل ما تعتمد عليها."));
+  const list = el("ul");
+  const reasonLabels = { level: "مستوى مختلف", low: "توافق أقل من 50%", expired: "موعد منتهٍ", profile: "ملف غير كافٍ" };
+  for (const item of items) {
+    const li = el("li");
+    const link = el("a", "", item.s.name || "منحة");
+    link.href = homeRadarDetailHref(item.s.id);
+    const reasons = (item.fit.reasons || []).map((reason) => reasonLabels[reason] || reason).filter(Boolean);
+    li.append(link, document.createTextNode(
+      ` — ${homeRadarPrimaryCountry(item.s)} · مؤشر أولي ${item.match.score ?? "غير محسوب"}%${reasons.length ? ` · ${reasons.join("، ")}` : ""}`));
+    list.append(li);
+  }
+  box.append(list);
+  return box;
+}
+function selectHomeRadarCountry(country, focusCard = true, scholarshipId = null) {
+  homeRadarSelectedCountry = country;
+  for (const blip of document.querySelectorAll(".home-radar-blip")) {
+    const active = blip.dataset.countryKey === country;
+    blip.classList.toggle("is-selected", active);
+    blip.setAttribute("aria-pressed", active ? "true" : "false");
+  }
+  const cards = [...document.querySelectorAll(".home-radar-card")];
+  for (const card of cards) {
+    card.classList.toggle("is-selected", scholarshipId
+      ? Number(card.dataset.scholarshipId) === Number(scholarshipId)
+      : card.dataset.countryKey === country);
+  }
+  const first = scholarshipId
+    ? cards.find((card) => Number(card.dataset.scholarshipId) === Number(scholarshipId))
+    : cards.find((card) => card.dataset.countryKey === country);
+  const selectedBlip = document.querySelector(`.home-radar-blip[data-country-key="${CSS.escape(country)}"]`);
+  const explanation = document.getElementById("homeRadarSelectionNote");
+  const explanationText = selectedBlip?.querySelector(".is-extra-countries")
+    ? `${selectedBlip.querySelector(".is-extra-countries").textContent} تعني دولًا إضافية ضمن المنحة نفسها.`
+    : selectedBlip?.querySelector(".is-multiple")
+      ? `${selectedBlip.querySelector(".is-multiple").textContent} تعني منحًا متعددة في ${country}.`
+      : "";
+  if (explanation) {
+    explanation.textContent = explanationText;
+    explanation.hidden = !explanationText;
+  }
+  // Keep the meaning beside the selected card too: selecting a node scrolls
+  // to the card, so a note that only lives inside the radar can leave view.
+  for (const note of document.querySelectorAll(".home-radar-card-selection-note")) note.remove();
+  if (first && explanationText) {
+    const cardNote = el("p", `home-radar-card-selection-note ${selectedBlip?.querySelector(".is-multiple") ? "is-multiple-note" : "is-extra-note"}`, explanationText);
+    cardNote.setAttribute("role", "note");
+    first.insertBefore(cardNote, first.children[1] || null);
+  }
+  selectedBlip?.classList.remove("is-tooltip-dismissed");
+  if (first && focusCard) {
+    const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    if (document.activeElement === selectedBlip) selectedBlip.blur();
+    first.focus({ preventScroll: true });
+    const note = first.querySelector(".home-radar-card-selection-note");
+    if (note) {
+      const scrollToNote = () => {
+        const currentNote = document.querySelector(".home-radar-card.is-selected .home-radar-card-selection-note");
+        const currentCard = currentNote?.closest(".home-radar-card");
+        if (!currentNote || !currentCard) return;
+        const header = document.querySelector(".site-header")?.getBoundingClientRect().height || 0;
+        const bottomSafe = window.innerWidth <= 700 ? 116 : 64;
+        const noteRect = currentNote.getBoundingClientRect();
+        let delta = 0;
+        if (noteRect.bottom > window.innerHeight - bottomSafe) {
+          delta = noteRect.bottom - (window.innerHeight - bottomSafe);
+          const currentBlip = document.querySelector(".home-radar-blip.is-selected");
+          const blipRect = currentBlip?.getBoundingClientRect();
+          if (blipRect && delta <= window.innerHeight * 0.85) {
+            const keepBlipDelta = blipRect.top - (header + 12);
+            if (keepBlipDelta > 0) delta = Math.min(delta, keepBlipDelta);
+          }
+        } else if (noteRect.top < header + 12) {
+          delta = noteRect.top - (header + 12);
+        }
+        if (Math.abs(delta) > 2) {
+          const behavior = reduced || Math.abs(delta) > window.innerHeight * 0.85 ? "instant" : "smooth";
+          window.scrollBy({ top: delta, behavior });
+        }
+        currentCard.focus({ preventScroll: true });
+      };
+      const initialDelta = Math.abs(note.getBoundingClientRect().bottom - window.innerHeight);
+      // A touch focus can start its own scroll; let it settle before the
+      // larger selection jump so the explanation is not pulled back off-screen.
+      if (!reduced && window.innerWidth <= 700 && initialDelta > window.innerHeight * 0.85) {
+        window.setTimeout(scrollToNote, 480);
+      } else {
+        scrollToNote();
+      }
+    } else {
+      first.scrollIntoView({ behavior: reduced ? "instant" : "smooth", block: "nearest" });
+    }
+    window.setTimeout(() => first.focus({ preventScroll: true }), reduced ? 0 : 340);
+  }
+}
+
+function homeRadarFlagBackground(item, countryLabelText) {
+  const raw = String(item.s.country || "").split("/")[0].trim().toLowerCase();
+  const key = raw || countryLabelText;
+  const flags = {
+    germany:"linear-gradient(180deg,#111 0 33%,#dd0000 33% 66%,#ffce00 66%)",
+    "ألمانيا":"linear-gradient(180deg,#111 0 33%,#dd0000 33% 66%,#ffce00 66%)",
+    italy:"linear-gradient(90deg,#009246 0 33%,#fff 33% 66%,#ce2b37 66%)",
+    "إيطاليا":"linear-gradient(90deg,#009246 0 33%,#fff 33% 66%,#ce2b37 66%)",
+    "saudi arabia":"linear-gradient(180deg,#006c35 0 72%,#fff 72% 80%,#006c35 80%)",
+    "السعودية":"linear-gradient(180deg,#006c35 0 72%,#fff 72% 80%,#006c35 80%)",
+    sweden:"linear-gradient(90deg,transparent 0 30%,#fecc00 30% 44%,transparent 44%),linear-gradient(180deg,transparent 0 40%,#fecc00 40% 60%,transparent 60%),#006aa7",
+    "السويد":"linear-gradient(90deg,transparent 0 30%,#fecc00 30% 44%,transparent 44%),linear-gradient(180deg,transparent 0 40%,#fecc00 40% 60%,transparent 60%),#006aa7",
+    "south korea":"radial-gradient(circle at 50% 42%,#cd2e3a 0 24%,transparent 25%),radial-gradient(circle at 50% 62%,#0047a0 0 24%,transparent 25%),#fff",
+    korea:"radial-gradient(circle at 50% 42%,#cd2e3a 0 24%,transparent 25%),radial-gradient(circle at 50% 62%,#0047a0 0 24%,transparent 25%),#fff",
+    "كوريا الجنوبية":"radial-gradient(circle at 50% 42%,#cd2e3a 0 24%,transparent 25%),radial-gradient(circle at 50% 62%,#0047a0 0 24%,transparent 25%),#fff",
+    belgium:"linear-gradient(90deg,#111 0 33%,#fdda24 33% 66%,#ef3340 66%)",
+    "بلجيكا":"linear-gradient(90deg,#111 0 33%,#fdda24 33% 66%,#ef3340 66%)",
+    netherlands:"linear-gradient(180deg,#ae1c28 0 33%,#fff 33% 66%,#21468b 66%)",
+    "هولندا":"linear-gradient(180deg,#ae1c28 0 33%,#fff 33% 66%,#21468b 66%)",
+    france:"linear-gradient(90deg,#0055a4 0 33%,#fff 33% 66%,#ef4135 66%)",
+    "فرنسا":"linear-gradient(90deg,#0055a4 0 33%,#fff 33% 66%,#ef4135 66%)",
+    spain:"linear-gradient(180deg,#aa151b 0 25%,#f1bf00 25% 75%,#aa151b 75%)",
+    "إسبانيا":"linear-gradient(180deg,#aa151b 0 25%,#f1bf00 25% 75%,#aa151b 75%)",
+    japan:"radial-gradient(circle,#bc002d 0 30%,transparent 31%),#fff",
+    "اليابان":"radial-gradient(circle,#bc002d 0 30%,transparent 31%),#fff",
+    canada:"radial-gradient(circle,#d80621 0 18%,transparent 19%),linear-gradient(90deg,#d80621 0 24%,#fff 24% 76%,#d80621 76%)",
+    "كندا":"radial-gradient(circle,#d80621 0 18%,transparent 19%),linear-gradient(90deg,#d80621 0 24%,#fff 24% 76%,#d80621 76%)",
+    austria:"linear-gradient(180deg,#ed2939 0 33%,#fff 33% 66%,#ed2939 66%)",
+    "النمسا":"linear-gradient(180deg,#ed2939 0 33%,#fff 33% 66%,#ed2939 66%)",
+    denmark:"linear-gradient(90deg,transparent 0 30%,#fff 30% 44%,transparent 44%),linear-gradient(180deg,transparent 0 40%,#fff 40% 60%,transparent 60%),#c8102e",
+    "الدنمارك":"linear-gradient(90deg,transparent 0 30%,#fff 30% 44%,transparent 44%),linear-gradient(180deg,transparent 0 40%,#fff 40% 60%,transparent 60%),#c8102e",
+    finland:"linear-gradient(90deg,transparent 0 30%,#002f6c 30% 46%,transparent 46%),linear-gradient(180deg,transparent 0 38%,#002f6c 38% 62%,transparent 62%),#fff",
+    "فنلندا":"linear-gradient(90deg,transparent 0 30%,#002f6c 30% 46%,transparent 46%),linear-gradient(180deg,transparent 0 38%,#002f6c 38% 62%,transparent 62%),#fff",
+    ireland:"linear-gradient(90deg,#169b62 0 33%,#fff 33% 66%,#ff883e 66%)",
+    "أيرلندا":"linear-gradient(90deg,#169b62 0 33%,#fff 33% 66%,#ff883e 66%)",
+    poland:"linear-gradient(180deg,#fff 0 50%,#dc143c 50%)",
+    "بولندا":"linear-gradient(180deg,#fff 0 50%,#dc143c 50%)",
+    hungary:"linear-gradient(180deg,#ce2939 0 33%,#fff 33% 66%,#477050 66%)",
+    "المجر":"linear-gradient(180deg,#ce2939 0 33%,#fff 33% 66%,#477050 66%)",
+    romania:"linear-gradient(90deg,#002b7f 0 33%,#fcd116 33% 66%,#ce1126 66%)",
+    "رومانيا":"linear-gradient(90deg,#002b7f 0 33%,#fcd116 33% 66%,#ce1126 66%)",
+    china:"radial-gradient(circle at 28% 30%,#ffde00 0 13%,transparent 14%),#de2910",
+    "الصين":"radial-gradient(circle at 28% 30%,#ffde00 0 13%,transparent 14%),#de2910",
+    turkey:"radial-gradient(circle at 42% 50%,#fff 0 24%,transparent 25%),radial-gradient(circle at 48% 50%,#e30a17 0 20%,transparent 21%),#e30a17",
+    turkiye:"radial-gradient(circle at 42% 50%,#fff 0 24%,transparent 25%),radial-gradient(circle at 48% 50%,#e30a17 0 20%,transparent 21%),#e30a17",
+    "تركيا":"radial-gradient(circle at 42% 50%,#fff 0 24%,transparent 25%),radial-gradient(circle at 48% 50%,#e30a17 0 20%,transparent 21%),#e30a17",
+    qatar:"linear-gradient(90deg,#fff 0 34%,#8a1538 34%)",
+    "قطر":"linear-gradient(90deg,#fff 0 34%,#8a1538 34%)",
+    uae:"linear-gradient(90deg,#ff0000 0 28%,transparent 28%),linear-gradient(180deg,#00732f 0 33%,#fff 33% 66%,#111 66%)",
+    "الإمارات":"linear-gradient(90deg,#ff0000 0 28%,transparent 28%),linear-gradient(180deg,#00732f 0 33%,#fff 33% 66%,#111 66%)",
+    egypt:"linear-gradient(180deg,#ce1126 0 33%,#fff 33% 66%,#111 66%)",
+    "مصر":"linear-gradient(180deg,#ce1126 0 33%,#fff 33% 66%,#111 66%)",
+    portugal:"linear-gradient(90deg,#046a38 0 40%,#da291c 40%)",
+    "البرتغال":"linear-gradient(90deg,#046a38 0 40%,#da291c 40%)",
+    estonia:"linear-gradient(180deg,#0072ce 0 33%,#111 33% 66%,#fff 66%)",
+    "إستونيا":"linear-gradient(180deg,#0072ce 0 33%,#111 33% 66%,#fff 66%)",
+    ghana:"linear-gradient(180deg,#ce1126 0 33%,#fcd116 33% 66%,#006b3f 66%)",
+    "غانا":"linear-gradient(180deg,#ce1126 0 33%,#fcd116 33% 66%,#006b3f 66%)",
+    lithuania:"linear-gradient(180deg,#fdb913 0 33%,#006a44 33% 66%,#c1272d 66%)",
+    "ليتوانيا":"linear-gradient(180deg,#fdb913 0 33%,#006a44 33% 66%,#c1272d 66%)",
+    croatia:"linear-gradient(180deg,#e8112d 0 33%,#fff 33% 66%,#003087 66%)",
+    "كرواتيا":"linear-gradient(180deg,#e8112d 0 33%,#fff 33% 66%,#003087 66%)",
+    mexico:"linear-gradient(90deg,#006847 0 33%,#fff 33% 66%,#ce1126 66%)",
+    "المكسيك":"linear-gradient(90deg,#006847 0 33%,#fff 33% 66%,#ce1126 66%)",
+    azerbaijan:"linear-gradient(180deg,#00b5e2 0 33%,#ef3340 33% 66%,#509e2f 66%)",
+    "أذربيجان":"linear-gradient(180deg,#00b5e2 0 33%,#ef3340 33% 66%,#509e2f 66%)",
+    slovakia:"linear-gradient(180deg,#fff 0 33%,#0b4ea2 33% 66%,#ee1c25 66%)",
+    "سلوفاكيا":"linear-gradient(180deg,#fff 0 33%,#0b4ea2 33% 66%,#ee1c25 66%)",
+    greece:"repeating-linear-gradient(180deg,#0d5eaf 0 18%,#fff 18% 36%)",
+    "اليونان":"repeating-linear-gradient(180deg,#0d5eaf 0 18%,#fff 18% 36%)",
+    kazakhstan:"radial-gradient(circle at 42% 50%,#fec50c 0 22%,transparent 23%),#00afca",
+    "كازاخستان":"radial-gradient(circle at 42% 50%,#fec50c 0 22%,transparent 23%),#00afca",
+    switzerland:"linear-gradient(90deg,transparent 0 40%,#fff 40% 60%,transparent 60%),linear-gradient(180deg,transparent 0 34%,#fff 34% 66%,transparent 66%),#da291c",
+    "سويسرا":"linear-gradient(90deg,transparent 0 40%,#fff 40% 60%,transparent 60%),linear-gradient(180deg,transparent 0 34%,#fff 34% 66%,transparent 66%),#da291c"
+  };
+  return flags[key] || flags[countryLabelText] || "";
+}
+
+function renderHomeRadarBlips(top) {
+  const box = $("homeRadarBlips");
+  if (!box) return;
+  const groups = new Map();
+  for (const item of top) {
+    const country = homeRadarPrimaryCountry(item.s);
+    if (!groups.has(country)) groups.set(country, []);
+    groups.get(country).push(item);
+  }
+  const positions = groups.size === 1
+    ? [{ x: 66, y: 32 }]
+    : groups.size === 2
+      ? [{ x: 68, y: 30 }, { x: 30, y: 62 }]
+      : [{ x: 68, y: 27 }, { x: 27, y: 43 }, { x: 63, y: 70 }];
+  box.replaceChildren(...[...groups.entries()].map(([country, items], index) => {
+    const button = el("button", "home-radar-blip");
+    button.type = "button";
+    button.dataset.countryKey = country;
+    button.style.left = `${positions[index].x}%`;
+    button.style.top = `${positions[index].y}%`;
+    button.style.setProperty("--blip-delay", `${index * 220}ms`);
+    button.setAttribute("aria-pressed", homeRadarSelectedCountry === country ? "true" : "false");
+    button.setAttribute("aria-controls", items.map((item) => `home-radar-card-${item.s.id}`).join(" "));
+    const fullCountries = [...new Set(items.flatMap((item) => countryLabel(item.s.country).split("/").map((part) => part.trim()).filter(Boolean)))];
+    const extraCountriesForLabel = Math.max(0, fullCountries.length - 1);
+    const plusMeaning = items.length === 1 && extraCountriesForLabel
+      ? `، و+${extraCountriesForLabel} تعني ${extraCountriesForLabel} دولة إضافية تغطيها نفس المنحة، لا فرصًا إضافية`
+      : items.length > 1 ? `، و×${items.length} تعني ${items.length} منح من نفس الدولة` : "";
+    button.title = items.length === 1 && extraCountriesForLabel
+      ? `${country} +${extraCountriesForLabel}: نفس المنحة تغطي دولًا إضافية`
+      : items.length > 1 ? `${country} ×${items.length}: منح متعددة من نفس الدولة` : country;
+    button.setAttribute("aria-label", `${fullCountries.join(" / ") || country}${plusMeaning}: ${items.map((item) => item.s.name || "منحة").join("، ")}. اضغط لتمييز البطاقة.`);
+    button.classList.toggle("is-selected", homeRadarSelectedCountry === country);
+    const dot = el("span", "home-radar-blip-dot");
+    dot.setAttribute("aria-hidden", "true");
+    const extraCountries = Math.max(0, fullCountries.length - 1);
+    const label = el("span", "home-radar-blip-label", country);
+    const badge = items.length > 1
+      ? el("span", "home-radar-count-badge is-multiple", `×${items.length}`)
+      : extraCountries ? el("span", "home-radar-count-badge is-extra-countries", `+${extraCountries}`) : null;
+    if (badge) badge.setAttribute("aria-hidden", "true");
+    const badgeTip = badge ? el("span", "home-radar-badge-tip", items.length > 1
+      ? `×${items.length} = ${items.length} منح في ${country}`
+      : `+${extraCountries} = دول إضافية ضمن نفس المنحة`) : null;
+    if (badgeTip) { badgeTip.setAttribute("role", "tooltip"); badgeTip.setAttribute("aria-hidden", "true"); }
+    const flagBackground = homeRadarFlagBackground(items[0], country);
+    if (flagBackground) {
+      const flag = el("span", "home-radar-flag");
+      flag.setAttribute("aria-hidden", "true");
+      flag.style.background = flagBackground;
+      button.append(dot, flag, label, ...(badge ? [badge, badgeTip] : []));
+    } else {
+      button.append(dot, label, ...(badge ? [badge, badgeTip] : []));
+    }
+    if (document.body.dataset.homeRadarState === "scanning") {
+      button.disabled = true;
+      button.classList.add("is-disabled");
+      button.setAttribute("aria-disabled", "true");
+    }
+    if (items.length > 1) {
+      button.setAttribute("aria-haspopup", "menu");
+      button.setAttribute("aria-expanded", "false");
+    }
+    button.addEventListener("mouseenter", () => button.classList.remove("is-tooltip-dismissed"));
+    button.addEventListener("focus", () => button.classList.remove("is-tooltip-dismissed"));
+    button.addEventListener("click", () => {
+      button.classList.remove("is-tooltip-dismissed");
+      if (items.length > 1) openHomeRadarChooser(country, items, button);
+      else { closeHomeRadarChooser(false); selectHomeRadarCountry(country, true); }
+    });
+    return button;
+  }));
+}
+function homeRadarEmpty(title, body, ctaText, href) {
+  const box = el("div", "home-radar-empty");
+  box.append(el("strong", "", title), el("p", "", body));
+  if (ctaText && href) {
+    const link = el("a", "btn btn-gold", ctaText);
+    link.href = href;
+    box.append(link);
+  }
+  return box;
+}
+function setHomeRadarProfileCard(title, text, actionText, href, completed) {
+  const card = $("homeRadarProfileCard");
+  if (!card) return;
+  if ($("homeRadarProfileTitle")) $("homeRadarProfileTitle").textContent = title;
+  if ($("homeRadarProfileText")) $("homeRadarProfileText").textContent = text;
+  const action = $("homeRadarProfileAction");
+  if (action) { action.textContent = actionText; action.href = href; }
+  const pct = Math.max(0, Math.min(100, Math.round((Number(completed) || 0) / 7 * 100)));
+  card.style.setProperty("--profile-progress", `${pct}%`);
+  card.dataset.complete = completed >= 4 ? "true" : "false";
+}
+function wireHomeRadarVisibility(section) {
+  if (section.dataset.observerWired || !("IntersectionObserver" in window)) {
+    document.body.classList.add("home-radar-inview");
+    return;
+  }
+  section.dataset.observerWired = "true";
+  // Adopted from ChatGPT radar-home.js review: pause motion in hidden tabs too.
+  document.addEventListener("visibilitychange", () => {
+    document.body.classList.toggle("home-radar-tab-hidden", document.visibilityState !== "visible");
+  });
+  document.body.classList.toggle("home-radar-tab-hidden", document.visibilityState !== "visible");
+  const target = document.querySelector(".home-radar-visual") || section;
+  new IntersectionObserver((entries) => {
+    document.body.classList.toggle("home-radar-inview", entries.some((entry) => entry.isIntersecting));
+  }, { threshold: 0.08 }).observe(target);
+}
+function closeHomeRadarChooser(returnFocus = false) {
+  const chooser = $("homeRadarChooser");
+  if (!chooser || chooser.hidden) return;
+  chooser.hidden = true;
+  chooser.replaceChildren();
+  const opener = document.querySelector('.home-radar-blip[aria-expanded="true"]');
+  opener?.setAttribute("aria-expanded", "false");
+  if (returnFocus) opener?.focus();
+}
+function openHomeRadarChooser(country, items, opener) {
+  const chooser = $("homeRadarChooser");
+  if (!chooser) { selectHomeRadarCountry(country, true); return; }
+  chooser.replaceChildren(
+    el("strong", "home-radar-chooser-title", `${country} · اختر منحة`),
+    el("p", "home-radar-chooser-note", `×${items.length} تعني ${items.length} منح متعددة في ${country}، وليست دولًا إضافية.`));
+  for (const item of items) {
+    const option = el("button", "home-radar-chooser-option", item.s.name || "منحة");
+    option.type = "button";
+    option.setAttribute("role", "menuitem");
+    option.addEventListener("click", () => {
+      closeHomeRadarChooser(false);
+      selectHomeRadarCountry(country, true, item.s.id);
+    });
+    chooser.append(option);
+  }
+  chooser.hidden = false;
+  opener?.setAttribute("aria-expanded", "true");
+  chooser.querySelector("button")?.focus();
+}
+function renderHomeRadar() {
+  const section = $("homeRadar");
+  if (!section || PAGE !== "home") return;
+  const status = $("homeRadarStatus");
+  const results = $("homeRadarResults");
+  const blips = $("homeRadarBlips");
+  const coreTitle = $("homeRadarCoreTitle");
+  const coreText = $("homeRadarCoreText");
+  if (!section.dataset.followWired) {
+    section.dataset.followWired = "true";
+    results?.addEventListener("click", (event) => {
+      const button = event.target.closest("[data-add]");
+      if (!button || button.disabled) return;
+      addPipeline(Number(button.dataset.add), button);
+    });
+  }
+  wireHomeRadarVisibility(section);
+  if (!section.dataset.chooserWired) {
+    section.dataset.chooserWired = "true";
+    document.addEventListener("keydown", (event) => {
+      if (event.key !== "Escape") return;
+      const chooser = $("homeRadarChooser");
+      if (chooser && !chooser.hidden) {
+        closeHomeRadarChooser(true);
+        return;
+      }
+      const blip = event.target.closest?.(".home-radar-blip")
+        || document.querySelector(".home-radar-blip.is-selected");
+      if (blip?.querySelector(".home-radar-badge-tip")) {
+        blip.classList.add("is-tooltip-dismissed");
+        if (document.activeElement === blip) blip.blur();
+      }
+    });
+    document.addEventListener("click", (event) => {
+      if (!event.target.closest("#homeRadarChooser,.home-radar-blip")) closeHomeRadarChooser(false);
+    });
+  }
+  const readiness = profileReadiness();
+  const setHomeRadarState = (state) => {
+    section.dataset.state = state;
+    document.body.dataset.homeRadarState = state;
+  };
+  const setCore = (title, text) => {
+    if (coreTitle) coreTitle.textContent = title;
+    if (coreText) coreText.textContent = text;
+  };
+  if (!homeRadarAuthResolved || (user && !homeRadarProfileLoaded)) {
+    setHomeRadarState("loading");
+    if (status) status.textContent = "جارٍ قراءة ملفك قبل تشغيل الرادار…";
+    setCore("ملفك", "");
+    setHomeRadarProfileCard("بنقرأ ملفك", "جارٍ تجهيز حالة الرادار…", "ملفك", "profile.html", readiness.completed);
+    homeRadarSelectedCountry = "";
+    closeHomeRadarChooser(false);
+    blips?.replaceChildren();
+    results?.replaceChildren(skeletonCards(3, "جارٍ قراءة ملفك وتجهيز الرادار", "profile"));
+    results?.setAttribute("aria-busy", "true");
+    return;
+  }
+  if (!readiness.sufficient) {
+    window.clearTimeout(homeRadarScanTimer);
+    homeRadarCompletedScanKey = "";
+    homeRadarSelectedCountry = "";
+    setHomeRadarState("incomplete");
+    setCore("أكمل ملفك", `${readiness.completed}/7`);
+    setHomeRadarProfileCard(
+      `ملفك اكتمل ${Math.round(readiness.completed / 7 * 100)}%`,
+      `الناقص: ${readiness.missing.join("، ")}. الرادار هادي وبلا نتائج لحد ما يكفي.`,
+      "أكمل ملفك", "profile.html", readiness.completed);
+    if (status) status.textContent = `الرادار هادي لحد ما ملفك يكفي للترشيح. الناقص: ${readiness.missing.join("، ")}.`;
+    blips?.replaceChildren();
+    results?.removeAttribute("aria-busy");
+    results?.replaceChildren(homeRadarEmpty(
+      "شغّل الرادار بملفك، من غير نتائج وهمية",
+      `محتاج المستوى المستهدف والتخصص ومعلومتين إضافيتين على الأقل. الناقص الآن: ${readiness.missing.join("، ")}. تقدر تكمله كزائر على جهازك أو من حسابك، وبعدها تظهر أقرب 3 أوليًا.`,
+      "أكمل ملفك الدراسي",
+      "profile.html",
+    ));
+    return;
+  }
+  setCore("ملفك", "");
+  setHomeRadarProfileCard("ملفك جاهز!", "جارٍ تجهيز أقرب 3 لملفك أوليًا، من غير تأكيد أهلية.", "عرض النتائج", "#homeRadar", readiness.completed);
+  if (homeRadarLoadError) {
+    setHomeRadarState("error");
+    if (status) status.textContent = "تعذر تحميل المنح، فالرادار لم يعرض نتائج من بيانات ناقصة.";
+    setHomeRadarProfileCard("ملفك جاهز!", "تعذر تحميل المنح الآن، فمفيش نتائج من بيانات ناقصة.", "حاول من النتائج", "#homeRadar", readiness.completed);
+    blips?.replaceChildren();
+    const retry = errorState("تعذر تشغيل الرادار الآن", "تحقق من اتصالك وحاول مرة أخرى. ملفك محفوظ، ومفيش نتيجة اتحسبت من بيانات ناقصة.", () => loadScholarships(), "لن تظهر نتائج قديمة باعتبارها جديدة.");
+    results?.removeAttribute("aria-busy");
+    results?.replaceChildren(retry);
+    return;
+  }
+  if (!scholarshipsLoaded) {
+    setHomeRadarState("loading");
+    if (status) status.textContent = "ملفك كافٍ. جارٍ تحميل المنح قبل المسح…";
+    closeHomeRadarChooser(false);
+    blips?.replaceChildren();
+    results?.replaceChildren(skeletonCards(3, "جارٍ تحميل المنح وتجهيز الرادار"));
+    results?.setAttribute("aria-busy", "true");
+    return;
+  }
+  const selection = homeRadarSelection();
+  const scanKey = [
+    localScope,
+    JSON.stringify(profile),
+    selection.top.map((item) => `${item.s.id}:${item.match.score}`).join(","),
+    selection.pool.length,
+    allScholarships.length,
+  ].join("|");
+  if (["complete", "zero"].includes(section.dataset.state) && homeRadarCompletedScanKey === scanKey && results?.querySelector(".home-radar-card,.home-radar-empty")) {
+    updateSavedButtons();
+    return;
+  }
+  const reducedMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+  const scanning = !reducedMotion && homeRadarCompletedScanKey !== scanKey;
+  setHomeRadarState(scanning ? "scanning" : selection.top.length ? "complete" : "zero");
+  results?.setAttribute("aria-busy", scanning ? "true" : "false");
+  if (status) {
+    status.textContent = scanning
+      ? "جارٍ مسح المنح حسب ملفك…"
+      : selection.top.length
+        ? `ظهرت ${selection.top.length} من أقرب المنح لملفك أوليًا. النقاط بأسماء الدول؛ اضغط دولة لتمييز بطاقتها.`
+        : "اكتمل المسح، ومفيش منحة عدّت حد الترشيح الأولي لملفك الحالي.";
+  }
+  setHomeRadarProfileCard(
+    "ملفك جاهز!",
+    scanning
+      ? "جارٍ مسح أقرب 3 لملفك أوليًا، من غير تأكيد أهلية."
+      : selection.top.length
+        ? `ظهرت ${selection.top.length} أقرب أوليًا. راجع الشروط والمصدر الرسمي.`
+        : "اكتمل المسح ومفيش منحة عدّت حد الترشيح الحالي.",
+    selection.top.length ? "عرض النتائج" : "عدّل ملفك",
+    selection.top.length ? "#homeRadar" : "profile.html",
+    readiness.completed);
+  renderHomeRadarBlips(selection.top);
+  const nodes = [];
+  if (selection.isOther) {
+    nodes.push(el("p", "home-radar-note", "اخترت «أخرى»، فالمستوى غير مقاس هنا. دي أقرب 3 بالمؤشر الناقص عنصر المستوى، من غير إخفاء باقي المنح؛ شوف الكتالوج كله مرتبًا لو هدفك دبلومة أو زمالة أو دراسة حرة."));
+  } else if (selection.top.length && selection.top.length < 3) {
+    nodes.push(el("p", "home-radar-note", `وجدنا ${selection.top.length} فقط عدّت حد الترشيح الأولي، فمش هنكمل العدد بمنح أضعف ونسميها ترشيحًا. البدائل تحت للمراجعة فقط.`));
+  }
+  if (selection.top.length) {
+    nodes.push(...selection.top.map((item, index) => homeRadarCard(item, index + 1)));
+  } else {
+    nodes.push(homeRadarEmpty(
+      "مفيش منحة عدّت حد الترشيح الأولي",
+      `${fitExclusionText(selection.reasonCounts)} عدم الظهور هنا لا يعني عدم الأهلية؛ ممكن تكون الشروط أو التخصص أو المستوى محتاجة مراجعة، أو البيانات المنظمة ناقصة. عدّل ملفك أو شوف كل المنح وأسباب الاستبعاد.`,
+      "عدّل ملفك",
+      "profile.html",
+    ));
+  }
+  if (selection.top.length < 3) {
+    const alternatives = homeRadarAlternatives(selection.alternatives);
+    if (alternatives) nodes.push(alternatives);
+  }
+  results?.replaceChildren(...nodes);
+  updateSavedButtons();
+  if (homeRadarSelectedCountry) selectHomeRadarCountry(homeRadarSelectedCountry, false);
+  window.clearTimeout(homeRadarScanTimer);
+  if (scanning) {
+    homeRadarScanTimer = window.setTimeout(() => {
+      if (!$("homeRadar")) return;
+      homeRadarCompletedScanKey = scanKey;
+      setHomeRadarState(selection.top.length ? "complete" : "zero");
+      for (const blip of document.querySelectorAll(".home-radar-blip")) {
+        blip.disabled = false;
+        blip.classList.remove("is-disabled");
+        blip.removeAttribute("aria-disabled");
+      }
+      results?.setAttribute("aria-busy", "false");
+      if (status) {
+        status.textContent = selection.top.length
+          ? `اكتمل المسح. ظهرت ${selection.top.length} من أقرب المنح لملفك أوليًا. النقاط بأسماء الدول؛ اضغط دولة لتمييز بطاقتها.`
+          : "اكتمل المسح، ومفيش منحة عدّت حد الترشيح الأولي لملفك الحالي. البدائل تحت للمراجعة فقط.";
+      }
+      setHomeRadarProfileCard(
+        "ملفك جاهز!",
+        selection.top.length
+          ? `ظهرت ${selection.top.length} أقرب أوليًا. راجع الشروط والمصدر الرسمي.`
+          : "اكتمل المسح ومفيش منحة عدّت حد الترشيح الحالي.",
+        selection.top.length ? "عرض النتائج" : "عدّل ملفك",
+        selection.top.length ? "#homeRadar" : "profile.html",
+        readiness.completed);
+    }, 2500);
+  } else {
+    homeRadarCompletedScanKey = scanKey;
+  }
+}
+async function loadHomePipelineState() {
+  if (PAGE !== "home") return;
+  if (!user) { updateSavedButtons(); return; }
+  if (!sb) return;
+  const requestedUserId = user.id;
+  const { data, error } = await sb.from("pipeline").select("cycle_id").eq("user_id", requestedUserId);
+  if (error || !user || user.id !== requestedUserId) return;
+  pipelineByCycle = new Map((data || []).map((row) => [Number(row.cycle_id), { cycle_id: Number(row.cycle_id) }]));
+  updateSavedButtons();
+}
+
 function syncProfileBanner(){
   const title=$("profile-first-title"),text=$("profile-first-text"),cta=$("profile-first-cta"),fitCta=$("profile-fit-cta");
   if(!title||!text||!cta)return;
   const readiness=profileReadiness();
+  const readinessTitle=$("catalogReadinessTitle"),readinessText=$("catalogReadinessText"),readinessMeter=$("catalogReadinessMeter"),readinessFill=$("catalogReadinessFill");
+  if(readinessTitle)readinessTitle.textContent=`جاهزية ملفك ${readiness.completed}/7`;
+  if(readinessText)readinessText.textContent=readiness.sufficient?"كافٍ لترشيح أولي، من غير وعد أهلية.":`الناقص: ${readiness.missing.join("، ")}.`;
+  if(readinessMeter)readinessMeter.setAttribute("aria-valuenow",String(readiness.completed));
+  if(readinessFill)readinessFill.style.width=`${Math.round(readiness.completed/7*100)}%`;
   if(readiness.sufficient){
     if(profile.target_level==="other"){
       title.textContent="كل المنح مرتبة حسب توافقك الأولي";
@@ -709,7 +1426,7 @@ function renderCards() {
   if (catalogProfilePending && catalogViewExplicit !== "all") {
     cards.setAttribute("aria-busy", "true");
     if ($("loadMsg")) $("loadMsg").textContent = "جارٍ تجهيز عرض المنح حسب ملفك…";
-    cards.replaceChildren(emptyState("جارٍ تجهيز الترشيح…", "نقرأ ملفك الأول عشان ما نعرضش كل المنح وبعدين نبدلها فجأة."));
+    cards.replaceChildren(skeletonCards(6, "جارٍ تجهيز الترشيح حسب ملفك"));
     return;
   }
   cards.removeAttribute("aria-busy");
@@ -778,13 +1495,13 @@ function renderCards() {
       const readiness = profileReadiness();
       let box;
       if (view === "fit" && !readiness.sufficient) {
-        box = emptyState("خصص ملفك الدراسي الأول", `الناقص: ${readiness.missing.join("، ")}. قبلها لا نعرض نسبة أو ترشيحًا مضللًا، وكل المنح متاحة.`, "خصص ملفك الدراسي", "account.html#profile");
+        box = emptyState("خصص ملفك الدراسي الأول", `الناقص: ${readiness.missing.join("، ")}. قبلها لا نعرض نسبة أو ترشيحًا مضللًا، وكل المنح متاحة.`, "خصص ملفك الدراسي", "profile.html");
       } else if (view === "fit" && fitTotal === 0) {
-        box = emptyState("مفيش منحة عدّت حد الترشيح الأولي", `${fitExclusionText(reasonCounts)} جرّب تعديل ملفك أو شوف كل المنح؛ عدم الترشيح لا يعني عدم الأهلية.`, "عدّل ملفك", "account.html#profile");
+        box = emptyState("مفيش منحة عدّت حد الترشيح الأولي", `${fitExclusionText(reasonCounts)} جرّب تعديل ملفك أو شوف كل المنح؛ عدم الترشيح لا يعني عدم الأهلية.`, "عدّل ملفك", "profile.html");
       } else if (view === "fit") {
-        box = emptyState("مفيش مناسبة ليك بهذه الاختيارات", "غيّر البحث أو الفلاتر، أو شوف كل المنح. الترشيح الأولي لا يخفي المنح نهائيًا.", "عدّل ملفك", "account.html#profile");
+        box = emptyState("مفيش مناسبة ليك بهذه الاختيارات", "غيّر البحث أو الفلاتر، أو شوف كل المنح. الترشيح الأولي لا يخفي المنح نهائيًا.", "عدّل ملفك", "profile.html");
       } else if (advancedFilters.fit && !readiness.sufficient) {
-        box = emptyState("أكمل ملفك لترى توافقك", "فلتر التوافق يحتاج المستوى والتخصص ومعلومتين إضافيتين على الأقل؛ قبلها لا نعرض نسبة أو نرتب بها.", "خصص ملفك الدراسي", "account.html#profile");
+        box = emptyState("أكمل ملفك لترى توافقك", "فلتر التوافق يحتاج المستوى والتخصص ومعلومتين إضافيتين على الأقل؛ قبلها لا نعرض نسبة أو نرتب بها.", "خصص ملفك الدراسي", "profile.html");
       } else {
         box = emptyState("ما لقيناش نتائج بهذه الاختيارات", "جرّب كلمة عربية أو إنجليزية مختلفة مثل زراعة أو ألمانيا أو ماجستير، أو غيّر الفلاتر.");
       }
@@ -818,7 +1535,20 @@ function renderCards() {
 
 function renderScholarship(s) {
   const cycle = firstCycle(s);
-  const article = el("article", "scholarship");
+  const article = el("article", "scholarship catalog-card");
+  article.dataset.scholarshipId = String(s.id);
+  const deadlineDays = cycle && deadlineOf(cycle) ? (deadlineOf(cycle).getTime() - Date.now()) / 864e5 : null;
+  if (cycle?.status === "confirmed") article.classList.add("is-verified");
+  if (deadlineDays !== null && deadlineDays >= 0 && deadlineDays <= 30) article.classList.add("is-near-deadline");
+  if (cycle && pipelineByCycle.has(Number(cycle.id))) article.classList.add("is-saved");
+  if (compareIds.has(Number(s.id))) article.classList.add("is-compare-selected");
+  const stateBadges = el("div", "catalog-state-badges");
+  stateBadges.append(el("span", `state-badge ${cycle?.status === "confirmed" ? "is-confirmed" : "is-unknown"}`,
+    cycle?.status === "confirmed" ? "✓ موعد مؤكد" : cycle ? "? موعد متوقع / غير مؤكد" : "? لا دورة منشورة"));
+  if (deadlineDays !== null && deadlineDays >= 0 && deadlineDays <= 30) stateBadges.append(el("span", "state-badge is-near", "قريب الإغلاق"));
+  if (cycle && pipelineByCycle.has(Number(cycle.id))) stateBadges.append(el("span", "state-badge is-saved", "في قائمتي"));
+  if (compareIds.has(Number(s.id))) stateBadges.append(el("span", "state-badge is-selected", "مختارة للمقارنة"));
+  article.append(stateBadges);
   // Status badge + last-verified appear once, in the deadline block below,
   // beside the date they describe (not duplicated above the title).
   article.append(el("h3", "", s.name || "منحة"));
@@ -848,7 +1578,7 @@ function renderScholarship(s) {
   if (match.needsProfile || match.score === null) {
     head.append(el("strong", "", "أكمل ملفك لترى توافقك"));
     const cta = el("a", "btn btn-gold profile-cta-link", "أكمل ملفك");
-    cta.href = "account.html#profile";
+    cta.href = "profile.html";
     box.append(head,
       el("small", "", `اكتمال ملفك ${match.completed}/7. لا نعرض نسبة مضللة قبل المستوى والتخصص ومعلومتين إضافيتين على الأقل.`),
       cta, reasonBox);
@@ -1003,6 +1733,8 @@ async function addPipeline(cycleId, button) {
   } finally {
     addingCycleIds.delete(cycleId);
     if ($("pipelineMsg")) $("pipelineMsg").textContent = message;
+    if ($("homeRadarFollowMsg")) $("homeRadarFollowMsg").textContent = message;
+    if (message) window.RadarUI?.toast(message, /تعذر|وصلت/.test(message) ? "error" : "success");
     updateSavedButtons();
   }
 }
@@ -1062,8 +1794,8 @@ function renderGuestNotice(count) {
   icsBtn.addEventListener("click", downloadPipelineIcs);
   const clearBtn = el("button", "btn danger-btn", "مسح قائمة الزائر من الجهاز"); clearBtn.type = "button";
   clearBtn.disabled = !count;
-  clearBtn.addEventListener("click", () => {
-    if (!window.confirm("مسح كل منح قائمة الزائر من هذا الجهاز؟ لا يمكن التراجع، ونزّل JSON أولًا لو محتاج نسخة.")) return;
+  clearBtn.addEventListener("click", async () => {
+    if (!(await window.RadarUI.confirmDialog({title:"مسح قائمة الزائر؟",body:"سيتم مسح كل منح قائمة الزائر من هذا الجهاز. لا يمكن التراجع؛ نزّل JSON أولًا لو محتاج نسخة.",confirmText:"مسح القائمة",danger:true}))) return;
     if (clearGuestPipeline()) loadPipeline();
     if ($("pipelineMsg")) $("pipelineMsg").textContent = "مُسحت قائمة الزائر من هذا الجهاز.";
   });
@@ -1123,7 +1855,36 @@ renderCalendar(); renderTodayStep(data,byCycle); renderDocumentPassport(data,byC
 cards?.replaceChildren(...data.map((entry) => {
   const found = byCycle.get(Number(entry.cycle_id));
   const article = el("article", "scholarship pipeline-card");
+  article.dataset.stage = entry.stage || "interested";
+  const journey = el("ol", "pipeline-journey");
+  journey.setAttribute("aria-label", `رحلة المتابعة: ${STAGE_LABELS[entry.stage] || entry.stage}`);
+  const journeySteps = [
+    ["interested", "محفوظة"], ["preparing", "أستعد"], ["applied", "تقدمت"],
+    ["interview", "مقابلة"], ["result", "نتيجة"],
+  ];
+  const stageIndex = { interested: 0, preparing: 1, applied: 2, result: 4 }[entry.stage] ?? 0;
+  journeySteps.forEach(([key, label], index) => {
+    const step = el("li", `pipeline-journey-step${index < stageIndex ? " is-done" : index === stageIndex ? " is-current" : ""}${key === "interview" ? " is-milestone" : ""}`);
+    step.append(el("span", "pipeline-journey-dot", index < stageIndex ? "✓" : String(index + 1)), el("span", "", label));
+    if (index === stageIndex) step.setAttribute("aria-current", "step");
+    if (key === "interview") step.title = "محطة متابعة بصرية؛ ليست مرحلة حفظ منفصلة حاليًا";
+    journey.append(step);
+  });
+  article.append(journey);
   article.append(el("h3", "", found?.scholarship?.name || "منحة محفوظة في قائمتك"));
+  if (found?.scholarship) {
+    const meta = el("p", "pipeline-meta", [
+      countryLabel(found.scholarship.country), levelLabel(found.scholarship.level),
+      found.cycle ? (found.cycle.status === "confirmed" ? "موعد مؤكد" : "موعد متوقع") : "لا دورة منشورة",
+      entry.next_step ? `التالي: ${entry.next_step}` : "لا خطوة تالية مكتوبة",
+    ].filter(Boolean).join(" · "));
+    article.append(meta);
+    const quick = el("div", "pipeline-quick-actions");
+    const compareLink = el("a", "btn btn-ghost", "قارن"); compareLink.href = `compare.html?ids=${encodeURIComponent(found.scholarship.id)}`;
+    const calendarLink = el("a", "btn btn-ghost", "التقويم"); calendarLink.href = "calendar.html";
+    quick.append(compareLink, calendarLink);
+    article.append(quick);
+  }
   if (found?.scholarship) {
     const detailBtn = el("a", "btn btn-ghost detail-btn", "عرض تفاصيل المنحة ←");
     detailBtn.href = detailHref(found.scholarship.id);
@@ -1195,7 +1956,10 @@ async function loadPipeline() {
   loadingPipeline = true;
   const requestedUserId = user.id;
   const cards = $("pipelineCards");
+  calendarLoadError = false;
   cards?.setAttribute("aria-busy", "true");
+  if (cards && !cards.children.length) cards.replaceChildren(skeletonCards(3, "جارٍ تحميل قائمتك"));
+  if ($("calendarBox") && PAGE === "calendar") $("calendarBox").replaceChildren(skeletonCards(2, "جارٍ تحميل التقويم"));
   if ($("pipelineMsg")) $("pipelineMsg").textContent = "جارٍ تحميل قائمتك…";
   try {
     const { data, error } = await sb
@@ -1209,8 +1973,10 @@ async function loadPipeline() {
   } catch (error) {
     console.error(error);
     if (!user || user.id !== requestedUserId) return;
+    calendarLoadError = true;
     if ($("pipelineMsg")) $("pipelineMsg").textContent = "تعذر تحميل قائمتك.";
     cards?.replaceChildren(errorState("حدث خطأ في التحميل", "حاول مرة أخرى.", () => loadPipeline()));
+    renderCalendar();
   } finally {
     loadingPipeline = false;
     cards?.removeAttribute("aria-busy");
@@ -1272,8 +2038,8 @@ function renderGuestMigrationPrompt(force = false) {
     writeLocal(guestMigrationDismissedKey(), true);
     renderGuestMigrationPrompt();
   });
-  clear.addEventListener("click", () => {
-    if (!window.confirm("مسح نسخة قائمة الزائر من هذا الجهاز نهائيًا؟ منح حسابك لن تتأثر.")) return;
+  clear.addEventListener("click", async () => {
+    if (!(await window.RadarUI.confirmDialog({title:"مسح نسخة الزائر؟",body:"سيتم مسح نسخة قائمة الزائر من هذا الجهاز نهائيًا. منح حسابك لن تتأثر.",confirmText:"مسح النسخة",danger:true}))) return;
     clearGuestPipeline();
     box.remove();
     if ($("pipelineMsg")) $("pipelineMsg").textContent = "مُسحت نسخة قائمة الزائر من هذا الجهاز؛ قائمة حسابك كما هي.";
@@ -1341,6 +2107,7 @@ async function migrateGuestPipeline() {
 
 /* ---------- Profile ---------- */
 function fillProfileForm() {
+  if (PAGE === "home") renderHomeRadar();
   if (!$("profileLevel")) return;
   $("profileLevel").value = profile.target_level || "";
   $("profileField").value = profile.specialization || "";
@@ -1386,10 +2153,26 @@ async function syncProtectedUserState() {
     }
   } catch (error) { console.debug("protected user state sync unavailable", error); }
 }
-async function loadProfile() {
+let loadProfileInFlight = null;
+function loadProfile(options = {}) {
+  const key = `${localScope}:${options.readOnly ? "read-only" : "full"}`;
+  if (loadProfileInFlight?.key === key) return loadProfileInFlight.promise;
+  const promise = loadProfileOnce(options).finally(() => {
+    if (loadProfileInFlight?.promise === promise) loadProfileInFlight = null;
+  });
+  loadProfileInFlight = { key, promise };
+  return promise;
+}
+async function loadProfileOnce(options = {}) {
   const requestedUserId = user?.id || null;
   const local = plainObject(readScoped("radar-profile-local", {}, plainObject));
-  profile = user ? { age: local.age, nationality: local.nationality } : { ...local };
+  const localExtended = plainObject(readScoped("radar-profile-extended", {}, plainObject));
+  const extendedProfile = window.RADAR_PROFILE_MODEL
+    ? window.RADAR_PROFILE_MODEL.sanitizeProfile({ ...local, ...localExtended })
+    : { ...local, ...localExtended };
+  profile = user
+    ? { ...extendedProfile, age: local.age ?? extendedProfile.age, nationality: local.nationality || extendedProfile.nationality }
+    : { ...extendedProfile };
   profileAgeNationalityStorage = "device";
   if (sb && user) {
     let { data, error } = await sb.from("profiles")
@@ -1409,8 +2192,8 @@ async function loadProfile() {
       if (data) {
         const serverAge = data.age_years ?? null;
         const serverNationality = data.nationality || "";
-        profile = { ...profile, ...data, age: serverAge ?? local.age ?? null,
-                    nationality: serverNationality || local.nationality || "" };
+        profile = { ...profile, ...data, age: serverAge ?? local.age ?? profile.age ?? null,
+                    nationality: serverNationality || local.nationality || profile.nationality || "" };
         // One-time account-scoped migration: upload local values only where
         // the server is empty; never overwrite a server value from a device.
         const patch = {};
@@ -1421,7 +2204,7 @@ async function loadProfile() {
         if (!serverNationality && typeof local.nationality === "string" && local.nationality.trim()) {
           patch.nationality = local.nationality.trim().slice(0, 80);
         }
-        if (Object.keys(patch).length) {
+        if (!options.readOnly && Object.keys(patch).length) {
           const migrated = await sb.from("profiles").update(patch)
             .eq("user_id", requestedUserId).select("user_id");
           if ((user?.id || null) !== requestedUserId) return;
@@ -1442,6 +2225,7 @@ async function loadProfile() {
   }
   resolveCatalogProfile();
   if (PAGE === "scholarships" && !catalogProfilePending) renderCards();
+  if (PAGE === "home") { homeRadarProfileLoaded = true; renderHomeRadar(); }
 }
 async function handleProfileSubmit(event) {
   event.preventDefault();
@@ -1522,18 +2306,15 @@ async function handleProfileSubmit(event) {
   lastProfileRenderKey = JSON.stringify(profile);
   syncProfileFitCta(profileSaveOk && profileReadiness().sufficient);
   if (PAGE === "scholarships") renderCards();
+  if (PAGE === "home") { homeRadarCompletedScanKey = ""; renderHomeRadar(); }
 }
 
 /* ---------- Auth UI ---------- */
 function renderAuth() {
-  const authBox = $("authBox");
-  if (authBox) {
-    authBox.replaceChildren();
-    const link = el("a", "auth-chip-link", user?.email || "تسجيل الدخول");
-    link.href = "account.html";
-    link.title = user?.email || "تسجيل الدخول";
-    authBox.append(link);
-  }
+  // Shell owns the compact account menu (full email/copy/logout inside);
+  // app auth state only feeds it, never paints a raw clipped email chip.
+  if (typeof window.renderRadarAccountMenu === "function") window.renderRadarAccountMenu(user);
+  $("waitlistAuthNote")?.classList.toggle("hidden", Boolean(user));
   $("authForm")?.classList.toggle("hidden", Boolean(user) || recoveryMode);
   $("authTabs")?.classList.toggle("hidden", Boolean(user) || recoveryMode);
   const authCardTitle = $("authCardTitle");
@@ -1545,7 +2326,7 @@ function renderAuth() {
   const heroCta = $("heroAuthCta");
   if (heroCta) {
     heroCta.textContent = "خصص ملفك الدراسي";
-    heroCta.href = "account.html#profile";
+    heroCta.href = "profile.html";
   }
   if (user) { hideCheckEmail(); renderGuestMigrationPrompt(); }
   else if (PAGE === "pipeline" || PAGE === "calendar") {
@@ -1836,6 +2617,7 @@ async function handleExportData() {
       },
       device_only: {
         profile_local: readScoped("radar-profile-local", {}, plainObject),
+        profile_extended: readScoped("radar-profile-extended", {}, plainObject),
         compare_ids: [...compareIds],
         document_checks: documentChecks,
         notes: readScoped("radar-notes", {}, plainObject),
@@ -1879,7 +2661,7 @@ async function handleDeleteAccount() {
     return;
   }
   try {
-    for (const base of ["radar-profile-local", "radar-compare", "radar-document-checks", "radar-notes", "radar-document-passport", "radar-onboarding-dismissed", "radar-activity-touch"]) {
+    for (const base of ["radar-profile-local", "radar-profile-extended", "radar-compare", "radar-document-checks", "radar-notes", "radar-document-passport", "radar-onboarding-dismissed", "radar-activity-touch"]) {
       localStorage.removeItem(scopedKey(base));
     }
     localStorage.removeItem(GUEST_PIPELINE_KEY);
@@ -1974,13 +2756,13 @@ function wireEvents() {
   let filterDebounce = null;
   for(const [id,key] of Object.entries(filterMap)) $(id)?.addEventListener("input",event=>{advancedFilters[key]=event.target.value;syncChipState();if(event.target.type==="search"){window.clearTimeout(filterDebounce);filterDebounce=window.setTimeout(()=>{syncCatalogUrl();renderCards();},180);}else{syncCatalogUrl();renderCards();}});
   $("advancedFilters")?.addEventListener("keydown",event=>{if(event.key==="Enter"&&event.target.matches("input"))event.preventDefault();});
-  $("advancedFilters")?.addEventListener("close",()=>{syncCatalogUrl();renderCards();});
+  $("advancedFilters")?.addEventListener("close",()=>{syncCatalogUrl();renderCards();$("openFilters")?.focus();});
   $("clearFilters")?.addEventListener("click",clearAllFilters);
   $("skipOnboarding")?.addEventListener("click",()=>{writeLocal(scopedKey("radar-onboarding-dismissed"),true);$("onboarding")?.classList.add("hidden");});
   $("profileForm")?.addEventListener("submit", handleProfileSubmit);
   $("clearProfile")?.addEventListener("click", () => {
     try {
-      for (const base of ["radar-profile-local", "radar-compare", "radar-document-checks", "radar-notes", "radar-document-passport", "radar-onboarding-dismissed", "radar-activity-touch"]) {
+      for (const base of ["radar-profile-local", "radar-profile-extended", "radar-compare", "radar-document-checks", "radar-notes", "radar-document-passport", "radar-onboarding-dismissed", "radar-activity-touch"]) {
         localStorage.removeItem(scopedKey(base));
         localStorage.removeItem(base); // legacy unscoped, shared-device safety
       }
@@ -1990,14 +2772,14 @@ function wireEvents() {
       documentPassport = {};
       if (!user) { pipelineByCycle = new Map(); lastPipeline = { data: [], byCycle: new Map() }; }
     } catch {
-      $("profileMsg").textContent = "تعذر مسح بيانات الجهاز من هذا المتصفح.";
+      if ($("profileMsg")) $("profileMsg").textContent = "تعذر مسح بيانات الجهاز من هذا المتصفح.";
       return;
     }
     profile = {};
-    fillProfileForm(); syncProfileFitCta(false); if (PAGE === "scholarships") renderCards();
+    fillProfileForm(); syncProfileFitCta(false); if (PAGE === "scholarships") renderCards(); if (PAGE === "home") renderHomeRadar();
     if (["pipeline", "calendar"].includes(PAGE)) loadPipeline();
     updateSavedButtons();
-    $("profileMsg").textContent = "مُسحت بيانات الجهاز، بما فيها قائمة الزائر. بيانات الحساب المحفوظة على الخادم لم تُحذف.";
+    if ($("profileMsg")) $("profileMsg").textContent = "مُسحت بيانات الجهاز، بما فيها الملف الموسع وقائمة الزائر. بيانات الحساب المحفوظة على الخادم لم تُحذف.";
   });
   $("cards")?.addEventListener("click", (event) => {
     const button = event.target.closest("[data-add]");
@@ -2148,7 +2930,7 @@ function showReturnNotice() {
   const notice = $("returnNotice");
   if (!notice || !reason) return;
   const dest = safeReturnPath(params.get("return"));
-  const destLabels = { "index.html": "الرئيسية", "scholarships.html": "المنح", "pipeline.html": "قائمتي", "overview.html": "رؤية عامة", "calendar.html": "التقويم", "compare.html": "المقارنة", "account.html": "حسابي" };
+  const destLabels = { "index.html": "الرئيسية", "scholarships.html": "المنح", "pipeline.html": "قائمتي", "overview.html": "رؤية عامة", "calendar.html": "التقويم", "compare.html": "المقارنة", "account.html": "حسابي", "profile.html": "ملفي", "about.html": "من نحن" };
   const destLabel = destLabels[dest.split(/[?#]/)[0]] || "المنح";
   const messages = {
     follow: `سجّل الدخول أولًا لتتابع المنحة، ثم ارجع إلى ${destLabel} وأكمل من حيث وقفت.`,
@@ -2169,6 +2951,7 @@ function init() {
   showReturnNotice();
   fillProfileForm();
   renderAuth();
+  if (PAGE === "home") renderHomeRadar();
   if (PAGE === "scholarships") renderCompare();
   const needsCatalog = ["home","scholarships", "pipeline", "calendar"].includes(PAGE);
   if (needsCatalog) loadScholarships();
@@ -2178,6 +2961,13 @@ function init() {
     return;
   }
   window.setTimeout(resolveCatalogProfile, 3500);
+  window.setTimeout(() => {
+    if (PAGE === "home" && !homeRadarAuthResolved) {
+      homeRadarAuthResolved = true;
+      homeRadarProfileLoaded = !user;
+      renderHomeRadar();
+    }
+  }, 3500);
   // Single source of truth for auth state (fires INITIAL_SESSION on load).
   sb.auth.onAuthStateChange((event, session) => {
     const previousUserId = user?.id || null;
@@ -2187,6 +2977,9 @@ function init() {
     if (scopeChanged) {
       localScope = nextScope;
       if (PAGE === "scholarships") catalogProfilePending = true;
+      homeRadarProfileLoaded = !user;
+      homeRadarCompletedScanKey = "";
+      homeRadarSelectedCountry = "";
       loadLocalState();
       lastProfileRenderKey = "";
       fillProfileForm();
@@ -2212,9 +3005,13 @@ function init() {
     // actually changed on the scholarships page.
     const identityEvent = scopeChanged || ["INITIAL_SESSION", "SIGNED_IN", "SIGNED_OUT"].includes(event);
     if (!identityEvent) return;
+    homeRadarAuthResolved = true;
+    if (!user) homeRadarProfileLoaded = true;
+    if (PAGE === "home") renderHomeRadar();
     window.setTimeout(() => {
-      if (PAGE === "account" || PAGE === "scholarships") loadProfile();
-      if (user && ["scholarships", "pipeline", "calendar", "account"].includes(PAGE)) { syncProtectedUserState(); touchMyActivity(); }
+      if (["account", "profile", "scholarships"].includes(PAGE)) loadProfile();
+      if (PAGE === "home") { loadProfile({ readOnly: true }); loadHomePipelineState(); }
+      if (user && ["scholarships", "pipeline", "calendar", "account", "profile"].includes(PAGE)) { syncProtectedUserState(); touchMyActivity(); }
       if (["scholarships", "pipeline", "calendar"].includes(PAGE)) {
         // Pipeline rendering needs the catalog; loadScholarships triggers it
         // once data arrives, so auth does not fetch it twice on first open.
@@ -2253,6 +3050,21 @@ init();
   tabSignup.addEventListener("click",()=>setMode("signup"));
 })();
 
+/* Pipeline stage tabs */
+document.querySelectorAll("[data-stage-filter]").forEach((tab) => {
+  tab.addEventListener("click", () => {
+    const stage = tab.dataset.stageFilter;
+    document.querySelectorAll("[data-stage-filter]").forEach((item) => {
+      const active = item === tab;
+      item.classList.toggle("is-active", active);
+      item.setAttribute("aria-pressed", active ? "true" : "false");
+    });
+    document.querySelectorAll("#pipelineCards .pipeline-card").forEach((card) => {
+      card.hidden = stage !== "all" && card.dataset.stage !== stage;
+    });
+  });
+});
+
 /* ---------- Deadlines calendar (saved scholarships only) ---------- */
 const MONTH_NAMES = ["يناير","فبراير","مارس","أبريل","مايو","يونيو","يوليو","أغسطس","سبتمبر","أكتوبر","نوفمبر","ديسمبر"];
 const DAY_NAMES = ["الأحد","الاثنين","الثلاثاء","الأربعاء","الخميس","الجمعة","السبت"];
@@ -2280,6 +3092,10 @@ let calendarView = null; // "month" | "upcoming"; mobile defaults to upcoming
 function renderCalendar() {
   const box = $("calendarBox");
   if (!box) return;
+  if (calendarLoadError) {
+    box.replaceChildren(errorState("تعذر تحميل التقويم", "مواعيدك لم تُمسح؛ تحقق من اتصالك وحاول مرة أخرى.", () => loadPipeline()));
+    return;
+  }
   if (!lastPipeline?.data?.length) {
     const guestCount = user ? 0 : readGuestPipeline().length;
     box.replaceChildren(emptyState(
@@ -2308,7 +3124,16 @@ function renderCalendar() {
     btn.addEventListener("click", () => { calendarView = view; renderCalendar(); });
     toggle.append(btn);
   }
-  head.append(el("h3", "", calendarView === "month" ? `${MONTH_NAMES[month]} ${year}` : "مواعيدك القادمة"), toggle);
+  const monthTitle = el("h3", "calendar-month-title", calendarView === "month" ? `${MONTH_NAMES[month]} ${year}` : "مواعيدك القادمة");
+  const toolbarNav = el("div", "calendar-toolbar-nav");
+  const prevTop = el("button", "btn btn-ghost calendar-nav-btn", "→ السابق"); prevTop.type = "button"; prevTop.setAttribute("aria-label", "الشهر السابق");
+  const todayTop = el("button", "btn btn-ghost calendar-nav-btn", "اليوم"); todayTop.type = "button";
+  const nextTop = el("button", "btn btn-ghost calendar-nav-btn", "التالي ←"); nextTop.type = "button"; nextTop.setAttribute("aria-label", "الشهر التالي");
+  prevTop.addEventListener("click", () => { calendarView = "month"; calendarCursor = new Date(year, month - 1, 1); calendarSelectedDay = null; renderCalendar(); });
+  todayTop.addEventListener("click", () => { const tp = cairoTodayParts(); calendarView = "month"; calendarCursor = new Date(tp.year, tp.month - 1, 1); calendarSelectedDay = tp.day; renderCalendar(); });
+  nextTop.addEventListener("click", () => { calendarView = "month"; calendarCursor = new Date(year, month + 1, 1); calendarSelectedDay = null; renderCalendar(); });
+  toolbarNav.append(prevTop, todayTop, nextTop);
+  head.append(monthTitle, toolbarNav, toggle);
   wrap.append(head);
   const legend = el("div", "calendar-legend");
   legend.append(el("span", "legend-close", "إغلاق التقديم"), el("span", "legend-start", "بدء تجهيز مستند"), el("span", "muted", "اضغط أي موعد لفتح صفحة المنحة."));
@@ -2334,9 +3159,11 @@ function renderCalendar() {
       for (const ev of upcoming) {
         const a = el("a", "upcoming-item " + ev.kind);
         a.href = detailHref(ev.s.id);
+        const daysAway = Math.ceil((ev.at - Date.now()) / 864e5);
+        a.classList.toggle("is-near", daysAway >= 0 && daysAway <= 14);
         a.append(el("span", "upcoming-date", dateFmt(ev.at)),
           el("span", "upcoming-label", ev.label),
-          el("span", "upcoming-kind", ev.kind === "close" ? "إغلاق" : "بدء تجهيز"));
+          el("span", "upcoming-kind", `${ev.kind === "close" ? "إغلاق" : "بدء تجهيز"}${daysAway >= 0 && daysAway <= 14 ? " · قريب" : ""}`));
         list.append(a);
       }
       wrap.append(list);
@@ -2346,12 +3173,13 @@ function renderCalendar() {
   }
 
   const nav = el("div", "calendar-nav");
-  const prev = el("button", "btn btn-ghost", "→ الشهر السابق"); prev.type = "button";
-  const next = el("button", "btn btn-ghost", "الشهر التالي ←"); next.type = "button";
-  prev.addEventListener("click", () => { calendarCursor = new Date(year, month - 1, 1); renderCalendar(); });
-  next.addEventListener("click", () => { calendarCursor = new Date(year, month + 1, 1); renderCalendar(); });
-  nav.append(prev, next);
-  wrap.append(nav);
+  const prev = el("button", "btn btn-ghost", "→ الشهر السابق"); prev.type = "button"; prev.setAttribute("aria-label", "الشهر السابق");
+  const todayBtn = el("button", "btn btn-ghost", "اليوم"); todayBtn.type = "button";
+  const next = el("button", "btn btn-ghost", "الشهر التالي ←"); next.type = "button"; next.setAttribute("aria-label", "الشهر التالي");
+  prev.addEventListener("click", () => { calendarCursor = new Date(year, month - 1, 1); calendarSelectedDay = null; renderCalendar(); });
+  todayBtn.addEventListener("click", () => { const tp = cairoTodayParts(); calendarCursor = new Date(tp.year, tp.month - 1, 1); calendarSelectedDay = tp.day; renderCalendar(); });
+  next.addEventListener("click", () => { calendarCursor = new Date(year, month + 1, 1); calendarSelectedDay = null; renderCalendar(); });
+  nav.append(prev, todayBtn, next);
 
   const cairoPartsOf = (date) => Object.fromEntries(CAIRO_DAY_FMT.formatToParts(date).map((part) => [part.type, Number(part.value)]));
   const eventsByDay = new Map();
@@ -2384,19 +3212,51 @@ function renderCalendar() {
   const firstOffset = new Date(year, month, 1).getDay();
   const daysInMonth = new Date(year, month + 1, 0).getDate();
   const todayParts = cairoTodayParts();
-  for (let i = 0; i < firstOffset; i++) grid.append(el("div", "calendar-cell empty"));
+  for (let i = 0; i < firstOffset; i++) { const offset = el("div", "calendar-cell calendar-offset"); offset.setAttribute("aria-hidden", "true"); grid.append(offset); }
   for (let day = 1; day <= daysInMonth; day++) {
+    const dayEvents = eventsByDay.get(day) || [];
+    const isToday = todayParts.year === year && todayParts.month === month + 1 && todayParts.day === day;
+    const dayDate = cairoWallToDate(year, month + 1, day, 23, 59, 59);
+    const daysAway = Math.ceil((dayDate - Date.now()) / 864e5);
     const cell = el("div", "calendar-cell" +
-      (todayParts.year === year && todayParts.month === month + 1 && todayParts.day === day ? " today" : ""));
+      (isToday ? " today" : "") +
+      (calendarSelectedDay === day ? " is-selected" : "") +
+      (dayEvents.length && daysAway < 0 ? " is-ended" : "") +
+      (dayEvents.length && daysAway >= 0 && daysAway <= 14 ? " is-near" : "") +
+      (!dayEvents.length ? " is-empty-day" : " has-events"));
+    cell.tabIndex = 0;
+    cell.setAttribute("role", "button");
+    cell.setAttribute("aria-pressed", calendarSelectedDay === day ? "true" : "false");
+    cell.setAttribute("aria-label", `${day} ${MONTH_NAMES[month]} ${year}${isToday ? "، اليوم" : ""}${dayEvents.length ? `، ${dayEvents.length} موعد` : "، لا مواعيد"}`);
+    const selectDay = () => { calendarSelectedDay = day; renderCalendar(); };
+    cell.addEventListener("click", (event) => { if (!event.target.closest("a")) selectDay(); });
+    cell.addEventListener("keydown", (event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); selectDay(); } });
     cell.append(el("span", "calendar-num", String(day)));
-    for (const ev of eventsByDay.get(day) || []) {
-      const a = el("a", "calendar-event " + ev.kind, ev.label);
+    if (isToday) cell.append(el("span", "calendar-state-label", "اليوم"));
+    else if (dayEvents.length && daysAway < 0) cell.append(el("span", "calendar-state-label", "انتهى"));
+    else if (dayEvents.length && daysAway <= 14) cell.append(el("span", "calendar-state-label", "قريب"));
+    for (const ev of dayEvents) {
+      const a = el("a", "calendar-event " + ev.kind, `${ev.kind === "close" ? "إغلاق: " : "تجهيز: "}${ev.label}`);
       a.href = detailHref(ev.s.id);
       a.title = ev.label;
       cell.append(a);
     }
+    if (!dayEvents.length) cell.append(el("span", "calendar-empty-label", "لا مواعيد"));
     grid.append(cell);
   }
   wrap.append(grid);
+  if (calendarSelectedDay) {
+    const selectedEvents = eventsByDay.get(calendarSelectedDay) || [];
+    const panel = el("section", "calendar-selected-day");
+    panel.setAttribute("aria-live", "polite");
+    panel.append(el("h4", "", `${calendarSelectedDay} ${MONTH_NAMES[month]} ${year}`));
+    if (!selectedEvents.length) panel.append(el("p", "", "يوم هادئ: لا مواعيد إغلاق أو بدء تجهيز في هذا اليوم."));
+    for (const ev of selectedEvents) {
+      const link = el("a", "calendar-selected-event", `${ev.kind === "close" ? "إغلاق التقديم" : "بدء تجهيز"} — ${ev.label}`);
+      link.href = detailHref(ev.s.id);
+      panel.append(link);
+    }
+    wrap.append(panel);
+  }
   box.replaceChildren(wrap);
 }
