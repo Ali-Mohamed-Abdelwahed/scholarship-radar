@@ -4,7 +4,7 @@
   const page = document.body?.dataset.page || "";
   const sb = typeof window.getRadarSupabaseClient === "function" ? window.getRadarSupabaseClient() : null;
   // Flip only after SQL + Edge + privacy text are approved and deployed.
-  const FEEDBACK_ENABLED = false;
+  const FEEDBACK_ENABLED = true;
 
   function readJson(key, fallback) {
     try {
@@ -406,7 +406,7 @@
         return;
       }
       if (!FEEDBACK_ENABLED) {
-        msg.textContent = "لسه ما بعتّش حاجة: إرسال الفورم لقاعدة البيانات مش مفعّل في النسخة دي. دوس «انسخ رسالتي» وابعتها بالبريد، أو انسخ البريد نفسه.";
+        msg.textContent = "لسه ما بعتّش حاجة: استقبال الآراء موقوف مؤقتًا. دوس «انسخ رسالتي» وابعتها بالبريد، أو انسخ البريد نفسه.";
         $("copyFeedbackMessage")?.focus();
         return;
       }

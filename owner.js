@@ -370,8 +370,8 @@
       message.textContent = `ظهر ${feedbackRows.length} رأيًا.`;
     } catch {
       feedbackRows = [];
-      box.replaceChildren(el("p", "owner-empty", "صندوق الآراء غير مفعّل بعد. يحتاج اعتماد SQL وEdge وسياسة الخصوصية، وباقي لوحة المالك شغالة."));
-      message.textContent = "لم تُحمّل أي رسائل؛ لا ادعاء بأن الفورم يستقبل الآن.";
+      box.replaceChildren(el("p", "owner-empty", "تعذر تحميل صندوق الآراء الآن، وباقي لوحة المالك شغالة."));
+      message.textContent = "لم تُحمّل أي رسائل في هذه المحاولة.";
     }
   }
   function exportFeedbackCsv() {
@@ -495,13 +495,28 @@
   $("feedbackStatusFilter")?.addEventListener("change", loadFeedback);
   $("ownerFeedbackRefresh")?.addEventListener("click", loadFeedback);
   $("ownerFeedbackExport")?.addEventListener("click", exportFeedbackCsv);
+  async function setFeedbackEnabled(enabled) {
+    if (!enabled && !window.confirm("توقف استقبال آراء جديدة في قاعدة البيانات؟ الرسائل الحالية هتفضل موجودة.")) return;
+    const state = $("ownerFeedbackToggleState");
+    try {
+      const result = await rpc("owner_feedback_set_enabled", { p_enabled: enabled });
+      if (state) state.textContent = result === true
+        ? "مفتاح قاعدة البيانات: الاستقبال شغال. مفتاح Edge منفصل ولازم يكون شغال كمان."
+        : "مفتاح قاعدة البيانات: الاستقبال موقوف. الرسائل الحالية لم تُحذف.";
+      $("ownerFeedbackMsg").textContent = result === true ? "شغّلنا استقبال الآراء في قاعدة البيانات." : "أوقفنا استقبال الآراء في قاعدة البيانات.";
+    } catch {
+      $("ownerFeedbackMsg").textContent = "تعذر تغيير مفتاح استقبال الآراء؛ الحالة السابقة لم تتأكد من هذه المحاولة.";
+    }
+  }
+  $("ownerFeedbackEnable")?.addEventListener("click", () => setFeedbackEnabled(true));
+  $("ownerFeedbackDisable")?.addEventListener("click", () => setFeedbackEnabled(false));
   $("ownerFeedbackPurge")?.addEventListener("click", async () => {
     if (!window.confirm("تحذف رسائل الآراء المنتهية مدة احتفاظها الآن؟")) return;
     try {
       const deleted = await rpc("owner_feedback_purge_expired");
       $("ownerFeedbackMsg").textContent = `حذفنا ${Number(deleted) || 0} رسالة منتهية.`;
       await loadFeedback();
-    } catch { $("ownerFeedbackMsg").textContent = "تعذر حذف المنتهي؛ قد يكون صندوق الآراء غير مفعّل بعد."; }
+    } catch { $("ownerFeedbackMsg").textContent = "تعذر حذف المنتهي الآن."; }
   });
   document.addEventListener("click", async (event) => {
     const button = event.target.closest?.("[data-feedback-delete]");

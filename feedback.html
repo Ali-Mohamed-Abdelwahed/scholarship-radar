@@ -45,7 +45,7 @@
 <main id="main" class="wrap page-wrap feedback-page" tabindex="-1">
 <section class="card feedback-hero"><p class="eyebrow">رأيك في التجربة الأولية</p><h1 class="page-title">إيه اللي سهّل عليك؟ وإيه اللي لخبطك؟</h1>
 <p>أنا مستني رأيك بحماس جدًا، لأن كل ملاحظة هتساعدني أخلي الرادار أنفع وأسهل للي هيستخدمه بعدك. اكتب بصراحة، حتى لو سطرين.</p>
-<div class="storage-note" id="feedbackBackendNote">الفورم جاهز، لكن الإرسال لقاعدة البيانات مش مفعّل بعد؛ لن تُحفظ رسالتك من زر الإرسال في هذه النسخة. تقدر تنسخ رسالتك أو البريد وتبعته بنفسك.</div>
+<div class="storage-note" id="feedbackBackendNote">رسالتك هتوصل لصندوق آراء رادار المنح وتتحفظ لمدة أقصاها 180 يومًا أو حتى تطلب حذفها. البريد اختياري، ومتكتبش كلمة سر أو بيانات حساسة.</div>
 </section>
 <section class="card feedback-card" aria-labelledby="feedback-title"><h2 id="feedback-title">ابعت ملاحظتك</h2>
 <form id="feedbackForm" method="post" novalidate>
@@ -59,7 +59,7 @@
 <label class="field-wide">رسالتك<textarea id="fb-message" name="message" maxlength="2000" required placeholder="مثال: فهمت أقرب 3 منح بسرعة، لكن جدول المقارنة حدوده مش واضحة على الموبايل…"></textarea><small><span id="feedbackMessageCount">0</span>/2000 حرف. ما تكتبش كلمة سر أو كود دعوة أو رقم هوية أو مستندات تقديم أو بيانات حساسة.</small></label>
 <label class="consent-row"><input id="fb-consent" name="consent" type="checkbox" value="true"><span>أوافق على حفظ ملاحظتي، وبريدي لو كتبته، لغرض تحسين رادار المنح والرد عليّ عند الحاجة، لمدة أقصاها <strong>180 يومًا</strong> أو حتى أطلب الحذف أيهما أول. قرأت <a href="privacy.html">سياسة الخصوصية</a>.</span></label>
 <div class="honeypot" aria-hidden="true"><label>اترك الحقل ده فاضي<input id="fb-website" name="website" type="text" tabindex="-1" autocomplete="off"></label></div>
-<div class="feedback-submit-row"><div class="feedback-disabled-note" id="feedbackDisabledNote" role="note"><strong>الإرسال غير مفعّل بعد.</strong><span>زر الإرسال لن يحفظ رسالتك في هذه النسخة؛ انسخ الرسالة أو البريد وابعت بنفسك.</span></div><div class="row"><button type="submit" class="btn btn-gold feedback-submit-disabled" id="feedbackSubmit" disabled aria-disabled="true" aria-describedby="feedbackDisabledNote">إرسال الرأي — غير مفعّل</button><button type="button" class="btn btn-ghost" id="copyFeedbackMessage">انسخ رسالتي</button><button type="button" class="btn btn-ghost" id="copyFeedbackEmail">انسخ البريد</button></div></div>
+<div class="feedback-submit-row"><div class="row"><button type="submit" class="btn btn-gold" id="feedbackSubmit">إرسال الرأي</button><button type="button" class="btn btn-ghost" id="copyFeedbackMessage">انسخ رسالتي</button><button type="button" class="btn btn-ghost" id="copyFeedbackEmail">انسخ البريد</button></div></div>
 <p class="feedback-email">بديل البريد: <a href="mailto:alimohamedga7ed@gmail.com?subject=%D8%B1%D8%A3%D9%8A%D9%8A%20%D9%81%D9%8A%20%D8%A7%D9%84%D8%AA%D8%AC%D8%B1%D8%A8%D8%A9%20%D8%A7%D9%84%D8%A3%D9%88%D9%84%D9%8A%D8%A9%20%D9%84%D8%B1%D8%A7%D8%AF%D8%A7%D8%B1%20%D8%A7%D9%84%D9%85%D9%86%D8%AD"><span dir="ltr">alimohamedga7ed@gmail.com</span></a> — لو ضغطه ما فتحش حاجة، انسخ البريد أو الرسالة.</p>
 <p id="feedbackMsg" class="msg" role="status" aria-live="polite"></p>
 </form></section>
