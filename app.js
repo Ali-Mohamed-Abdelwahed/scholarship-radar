@@ -2687,17 +2687,26 @@ async function handleExportData() {
   if (button) button.disabled = true;
   accountToolsMessage("جارٍ تجهيز نسخة بياناتك…");
   try {
+    /* Explicit column lists only: profiles/scholarship_notes/compare_selection
+       have column-level SELECT grants, so select("*") on profiles also asks
+       for ungranted legacy columns (date_of_birth, graduation_month) and
+       PostgREST returns 42501 permission denied for the whole core query. */
     const [profileRes, pipelineRes, reportsRes, checklistRes, notesRes, compareRes, consentRes] = await Promise.all([
-      settleExportQuery(sb.from("profiles").select("*").eq("user_id", user.id)),
-      settleExportQuery(sb.from("pipeline").select("*").eq("user_id", user.id)),
-      settleExportQuery(sb.from("reports").select("*").eq("user_id", user.id)),
+      settleExportQuery(sb.from("profiles").select("user_id,grade_pct,english_level,graduation_year,specialization,target_level,updated_at,age_years,age_recorded_on,nationality,last_active_at").eq("user_id", user.id)),
+      settleExportQuery(sb.from("pipeline").select("user_id,cycle_id,stage,next_step,next_due,outcome,decision_due,outcome_note,updated_at").eq("user_id", user.id)),
+      settleExportQuery(sb.from("reports").select("id,user_id,scholarship_id,message,status,created_at,source_url,closed_at,updated_at").eq("user_id", user.id)),
       settleExportQuery(sb.from("checklist").select("*").eq("user_id", user.id)),
-      settleExportQuery(sb.from("scholarship_notes").select("*").eq("user_id", user.id)),
-      settleExportQuery(sb.from("compare_selection").select("*").eq("user_id", user.id)),
+      settleExportQuery(sb.from("scholarship_notes").select("user_id,scholarship_id,note,updated_at").eq("user_id", user.id)),
+      settleExportQuery(sb.from("compare_selection").select("user_id,scholarship_id,position,updated_at").eq("user_id", user.id)),
       settleExportQuery(sb.from("consent_events").select("id,purpose,policy_version,action,created_at").eq("user_id", user.id).order("created_at", { ascending: true })),
     ]);
-    const failed = [profileRes, pipelineRes, reportsRes].find((r) => r.error);
-    if (failed) throw failed.error;
+    const failedEntry = [["profiles", profileRes], ["pipeline", pipelineRes], ["reports", reportsRes]]
+      .find(([, r]) => r.error);
+    if (failedEntry) {
+      const [section, failed] = failedEntry;
+      console.error("export core query failed", section, failed.error?.code || "", failed.error?.message || "");
+      throw Object.assign(new Error(`export:${section}`), { exportSection: section, cause: failed.error });
+    }
     const serverProfile = Array.isArray(profileRes.data) ? (profileRes.data[0] || {}) : {};
     const localProfile = plainObject(readScoped("radar-profile-local", {}, plainObject));
     const ageNationality = {
@@ -2750,7 +2759,9 @@ async function handleExportData() {
       : "نزّلت نسخة بياناتك JSON.");
   } catch (error) {
     console.error(error);
-    accountToolsMessage("تعذر تصدير البيانات الآن.");
+    accountToolsMessage(error?.exportSection
+      ? `تعذر تصدير البيانات الآن (قسم ${error.exportSection}).`
+      : "تعذر تصدير البيانات الآن.");
   } finally {
     if (button?.isConnected) button.disabled = false;
   }
