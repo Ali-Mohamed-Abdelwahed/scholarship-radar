@@ -3283,3 +3283,6 @@ body.home-radar-tab-hidden .home-radar-blip-dot::after{animation-play-state:paus
 }
 
 .legal h2,.retention-table-wrap{scroll-margin-top:calc(var(--radar-header-height,68px) + 16px)}
+
+/* Account MFA */
+.mfa-status{font-weight:850;color:var(--primary)}.mfa-form{display:grid;gap:12px;padding:14px;border:1px solid var(--border);border-radius:14px;background:var(--surface)}.mfa-qr{width:min(220px,100%);aspect-ratio:1;object-fit:contain;background:#fff;border:1px solid var(--border);border-radius:12px;padding:10px}.mfa-recovery{padding:12px 14px;border:1px solid #E7CF8B;border-radius:12px;background:#FFF8E6}.mfa-recovery summary{cursor:pointer;font-weight:850}

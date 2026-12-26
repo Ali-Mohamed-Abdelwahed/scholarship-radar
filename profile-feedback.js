@@ -302,7 +302,7 @@
       } catch {
         msg.textContent = "حصلت مشكلة أثناء الحفظ. الملف الموسع محفوظ محليًا لو المتصفح سمح، وحاول تاني للحساب.";
       } finally {
-        button.disabled = !FEEDBACK_ENABLED;
+        button.disabled = false;
       }
     });
     $("exportExtendedProfile")?.addEventListener("click", () => {
@@ -351,6 +351,7 @@
     if (pageInput && params.get("page")) pageInput.value = model.safePagePath(params.get("page")) || "";
     if (slugInput && params.get("scholarship")) slugInput.value = params.get("scholarship").slice(0, 120);
     const messageInput = $("fb-message");
+    const formStartedAt = Date.now();
     const updateCount = () => { $("feedbackMessageCount").textContent = String(messageInput.value.length); };
     messageInput.addEventListener("input", updateCount); updateCount();
 
@@ -366,6 +367,7 @@
         consent_version: model.CONSENT_VERSION,
         website: $("fb-website").value,
         source: slugInput.value ? "scholarship" : "feedback_page",
+        form_elapsed_ms: Date.now() - formStartedAt,
       };
     }
     function messageText(value) {

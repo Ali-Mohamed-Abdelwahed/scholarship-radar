@@ -102,7 +102,16 @@
 <p class="eyebrow">إدارة حسابك</p><h2 id="account-tools-title">أدوات الحساب والبيانات</h2>
 <p>غيّر كلمة السر، أو سجّل الخروج من كل الجلسات، أو نزّل نسخة من بياناتك. حذف الحساب نهائي ويحتاج تأكيدًا صريحًا.</p>
 <div class="account-group account-group-security"><h3>الأمان</h3><form id="changePasswordForm" class="account-action-row"><label for="changePassword">كلمة سر جديدة<input id="changePassword" type="password" required minlength="10" autocomplete="new-password" dir="ltr" placeholder="10 أحرف على الأقل"></label><div class="row"><button class="btn btn-gold" type="submit">تغيير كلمة السر</button></div></form>
-</div><div class="account-group account-group-data"><h3>البيانات والجلسات</h3><div class="row account-tool-actions account-action-row"><button type="button" id="logoutAll" class="btn btn-ghost">تسجيل الخروج من كل الجلسات</button><button type="button" id="exportData" class="btn btn-ghost">تنزيل نسخة بياناتي (JSON)</button></div>
+</div><div class="account-group account-group-mfa" aria-labelledby="mfa-title"><h3 id="mfa-title">التحقق بخطوتين (MFA)</h3>
+<p class="section-note">اربط تطبيق مصادقة لحماية حسابك. رمز QR والمفتاح يظهران هنا فقط وقت التفعيل؛ لا تصوّرهما ولا ترسلهما لأي شخص.</p>
+<p id="mfaStatus" class="mfa-status" role="status" aria-live="polite">جارٍ فحص حالة التحقق…</p>
+<p id="mfaAal" class="section-note"></p>
+<div class="row"><button type="button" id="mfaStart" class="btn btn-gold">تفعيل تطبيق المصادقة</button><button type="button" id="mfaChallengeStart" class="btn btn-ghost hidden">إكمال التحقق لهذه الجلسة</button><button type="button" id="mfaUnenroll" class="btn btn-ghost hidden">إلغاء عامل التحقق</button></div>
+<form id="mfaEnrollForm" class="mfa-form hidden"><img id="mfaQr" class="mfa-qr hidden" alt="رمز QR لتفعيل التحقق بخطوتين"><label>المفتاح اليدوي — احفظه خارج الشات<input id="mfaSecret" type="text" readonly autocomplete="off" dir="ltr"></label><label>رمز من 6 أرقام<input id="mfaEnrollCode" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required dir="ltr"></label><div class="row"><button class="btn btn-gold" type="submit">تأكيد التفعيل</button><button class="btn btn-ghost" type="button" id="mfaCancel">إلغاء</button></div></form>
+<form id="mfaChallengeForm" class="mfa-form hidden"><label>رمز تطبيق المصادقة<input id="mfaChallengeCode" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required dir="ltr"></label><button class="btn btn-gold" type="submit">رفع الجلسة إلى AAL2</button></form>
+<details class="mfa-recovery"><summary>لو ضاع الهاتف أو التطبيق</summary><p>احتفظ بنسخة احتياطية آمنة من إعداد المصادقة خارج الهاتف والشات. لو فقدت الوصول، تواصل مع إدارة النسخة التجريبية من بريد الحساب؛ لن نطلب QR أو المفتاح أو رمزًا في المحادثة.</p></details>
+<p id="mfaMsg" class="msg" role="status" aria-live="polite"></p></div>
+<div class="account-group account-group-data"><h3>البيانات والجلسات</h3><div class="row account-tool-actions account-action-row"><button type="button" id="logoutAll" class="btn btn-ghost">تسجيل الخروج من كل الجلسات</button><button type="button" id="exportData" class="btn btn-ghost">تنزيل نسخة بياناتي (JSON)</button></div>
 </div><div class="account-group account-group-actions"><h3>إجراءات الحساب</h3><details class="danger-zone account-action-row"><summary>حذف الحساب نهائيًا</summary><p>حذف الحساب نهائي ويشمل بياناتك المرتبطة به وفق سياسة الخصوصية. اكتب DELETE للتأكيد؛ لو تعذر التنفيذ سنوضح ذلك ولن ندّعي أن الحساب حُذف.</p><label for="deleteConfirm">تأكيد الحذف<input id="deleteConfirm" type="text" autocomplete="off" dir="ltr" placeholder="DELETE"></label><button type="button" id="deleteAccount" class="btn danger-btn">حذف حسابي نهائيًا</button></details>
 </div><p id="accountToolsMsg" class="msg" role="status" aria-live="polite"></p>
 </section></section>
@@ -144,6 +153,8 @@
 <script src="shell.js"></script>
 <script src="radar-core.js"></script>
 <script src="profile-model.js"></script>
+<script src="mfa-model.js"></script>
+<script src="mfa-account.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

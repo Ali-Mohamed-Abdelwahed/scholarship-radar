@@ -86,7 +86,7 @@
     const verified = (data?.totp || []).find((f) => f.status === "verified");
     if (verified) {
       pendingFactorId = verified.id;
-      setGate("خطوة أخيرة: التحقق بخطوتين",
+      if($("ownerAalStatus"))$("ownerAalStatus").textContent="AAL1 — لوحة المالك مغلقة حتى إكمال التحقق.";setGate("خطوة أخيرة: التحقق بخطوتين",
         "أنت المالك، لكن بيانات الإدارة لا تُفتح إلا بجلسة AAL2 بعد رمز تطبيق المصادقة.");
       $("mfaChallengeForm").classList.remove("hidden");
       $("mfaChallengeCode").focus();
@@ -97,7 +97,7 @@
         await sb.auth.mfa.unenroll({ factorId: factor.id }).catch(() => null);
       }
     }
-    setGate("فعّل التحقق بخطوتين أولًا",
+    if($("ownerAalStatus"))$("ownerAalStatus").textContent="AAL1 — لا عامل موثق بعد، ولوحة المالك مغلقة.";setGate("فعّل التحقق بخطوتين أولًا",
       "دور المالك موجود، لكن لا يوجد عامل TOTP موثق بعد. التفعيل يحمي البلاغات وإجراءات البيانات.");
     const enroll = await sb.auth.mfa.enroll({
       factorType: "totp",
@@ -461,7 +461,7 @@
         return;
       }
       if (seq !== initSeq) return;
-      await loadDashboard();
+      if($("ownerAalStatus"))$("ownerAalStatus").textContent="AAL2 — التحقق مكتمل ولوحة المالك مفتوحة.";await loadDashboard();
     } catch (error) {
       if (seq !== initSeq) return;
       currentOwnerId = null;
@@ -475,7 +475,7 @@
     event.preventDefault();
     gateMsg.textContent = "جارٍ تفعيل التحقق بخطوتين…";
     try {
-      await verifyMfa($("mfaEnrollCode").value);
+      await verifyMfa($("mfaEnrollCode").value);$("mfaEnrollCode").value="";$("mfaSecret").value="";$("mfaQr").removeAttribute("src");$("mfaQr").classList.add("hidden");
       gateMsg.textContent = "تم التفعيل. جارٍ فتح اللوحة…";
       await init();
     } catch (error) { showError(gateMsg, error, "رمز التحقق غير صحيح."); }
@@ -484,7 +484,7 @@
     event.preventDefault();
     gateMsg.textContent = "جارٍ تأكيد الجلسة…";
     try {
-      await verifyMfa($("mfaChallengeCode").value);
+      await verifyMfa($("mfaChallengeCode").value);$("mfaChallengeCode").value="";
       gateMsg.textContent = "تم التأكيد. جارٍ فتح اللوحة…";
       await init();
     } catch (error) { showError(gateMsg, error, "رمز التحقق غير صحيح."); }

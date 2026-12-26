@@ -40,6 +40,7 @@
       consent: p.consent === true,
       consent_version: cleanText(p.consent_version, 80),
       website: cleanText(p.website, 200), // honeypot; humans leave empty
+      form_elapsed_ms: Number.isFinite(Number(p.form_elapsed_ms)) ? Math.max(0, Math.min(86400000, Number(p.form_elapsed_ms))) : 0,
       source: ["feedback_page", "about", "contact", "scholarship"].includes(p.source) ? p.source : "feedback_page",
     };
   }
