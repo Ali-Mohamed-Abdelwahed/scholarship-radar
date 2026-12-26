@@ -39,6 +39,8 @@ let cyclesByScholarship = new Map();
 let requirementsByTag = new Map();
 let documentsByScholarship = new Map();
 let eligibilityByScholarship = new Map();
+let factsByScholarship = new Map();
+let factsLoadState = "loading"; // loading | loaded | failed
 let pipelineByCycle = new Map();
 let profile = {};
 let compareIds = new Set();
@@ -420,6 +422,27 @@ function matchesAdvanced(s,cycle){
 }
 function clearAllFilters(){activeFilter="";advancedFilters={country:"",degree:"",field:"",funding:"",language:"",status:"",fit:""};if($("searchInput"))$("searchInput").value="";syncChipState("");syncFilterInputs();syncCatalogUrl();renderCards();}
 
+function structuredFactsFor(s) {
+  return factsByScholarship.get(Number(s?.id)) || [];
+}
+function sanitizeFactRows(rows) {
+  const clean = window.RADAR_PROFILE_MODEL?.sanitizeFacts
+    ? window.RADAR_PROFILE_MODEL.sanitizeFacts(rows)
+    : (Array.isArray(rows) ? rows : []);
+  return clean.filter((fact) => Number.isInteger(Number(fact.scholarship_id)) && Number(fact.scholarship_id) > 0);
+}
+async function fetchEligibilityFacts() {
+  try {
+    const result = await sb.from("public_eligibility_facts")
+      .select("id,scholarship_id,cycle_label,fact_kind,operator,value_jsonb,unit,scale,applies_to,status,source_url,source_checked_at,source_locator,notes_ar")
+      .order("scholarship_id").order("fact_kind").limit(1000);
+    if (result.error) throw result.error;
+    return { data: sanitizeFactRows(result.data || []), error: null };
+  } catch (error) {
+    console.warn("Eligibility facts unavailable; falling back to general rules.", error);
+    return { data: [], error };
+  }
+}
 function compatibility(s, cycle) {
   const readiness = radarCore.profileReadiness
     ? radarCore.profileReadiness(profile)
@@ -487,6 +510,8 @@ function compatibility(s, cycle) {
       {
         matchesLevel: radarCore.matchesLevel,
         matchesText: radarCore.matchesSearchText,
+        facts: structuredFactsFor(s),
+        factsState: factsLoadState,
       },
     );
     reasons.push(...assessment.summary);
@@ -503,10 +528,25 @@ function compatibility(s, cycle) {
   };
 }
 function eligibilityReasons(s) {
+  const facts = structuredFactsFor(s);
+  if (facts.length && window.RADAR_PROFILE_MODEL?.assessScholarship) {
+    const assessment = window.RADAR_PROFILE_MODEL.assessScholarship(
+      profile, s, firstCycle(s), documentsByScholarship.get(s.id) || [],
+      eligibilityByScholarship.get(s.id) || [],
+      { matchesLevel: radarCore.matchesLevel, matchesText: radarCore.matchesSearchText, facts, factsState: factsLoadState },
+    );
+    const statusText = { match:"مطابق", conflict:"متعارض مؤكد", partial:"جزئي/متوقع", unknown:"غير محسوم" };
+    return assessment.facts.components.map((item) =>
+      `${item.label} — ${statusText[item.status] || item.status}: ${item.reason} المصدر الرسمي فُحص ${item.sourceCheckedAt}.`);
+  }
   const labels = { nationality: "الجنسية", graduation: "سنة التخرج", english: "الإنجليزية", grade_min: "الحد الأدنى للمعدل", age_max: "الحد الأقصى للعمر", specialization: "التخصص", advisory: "شرط إرشادي" };
   const rules = eligibilityByScholarship.get(s.id) || [];
-  if (!rules.length) return ["لم تُنشر قواعد أهلية منظمة لهذه المنحة بعد؛ راجع المصدر الرسمي."];
-  return rules.map((rule) => `${labels[rule.kind] || rule.kind}: يوجد شرط منشور، لكن حدّه الرقمي غير متاح في الواجهة العامة الحالية؛ تحقق منه في المصدر الرسمي قبل الاعتماد عليه.`);
+  const fallback = !rules.length
+    ? ["لم تُنشر قواعد أهلية منظمة لهذه المنحة بعد؛ راجع المصدر الرسمي."]
+    : rules.map((rule) => `${labels[rule.kind] || rule.kind}: يوجد شرط منشور، لكن حدّه الرقمي غير متاح في الواجهة العامة الحالية؛ تحقق منه في المصدر الرسمي قبل الاعتماد عليه.`);
+  return factsLoadState === "failed"
+    ? ["تعذر تحميل الحقائق المنظمة الآن؛ المعروض هنا قواعد عامة فقط، وغياب الحقيقة لا يعني المطابقة.", ...fallback]
+    : fallback;
 }
 
 function setAuthMessage(text) {
@@ -584,12 +624,13 @@ async function loadScholarships() {
     cards.replaceChildren(skeletonCards(6, "جارٍ تحميل المنح", "result"));
   }
   try {
-    const [s, c, req, docs, rules] = await Promise.all([
+    const [s, c, req, docs, rules, factsResult] = await Promise.all([
       queryPublicScholarships((columns) => sb.from("public_scholarships").select(columns).order("name")),
       sb.from("public_cycles").select("id,scholarship_id,status,closes_on,closes_at_effective,last_verified").order("closes_on"),
       sb.from("public_requirements").select("tag,name,lead_days,scope"),
       sb.from("public_scholarship_documents").select("scholarship_id,requirement_tag"),
       sb.from("public_eligibility_rules").select("scholarship_id,kind,source_url"),
+      fetchEligibilityFacts(),
     ]);
     const failed = [s, c, req, docs, rules].find((res) => res.error);
     if (failed) throw failed.error;
@@ -605,6 +646,13 @@ async function loadScholarships() {
       const list = eligibilityByScholarship.get(rule.scholarship_id) || [];
       list.push(rule);
       eligibilityByScholarship.set(rule.scholarship_id, list);
+    }
+    factsByScholarship = new Map();
+    factsLoadState = factsResult.error ? "failed" : "loaded";
+    for (const fact of factsResult.data || []) {
+      const list = factsByScholarship.get(Number(fact.scholarship_id)) || [];
+      list.push(fact);
+      factsByScholarship.set(Number(fact.scholarship_id), list);
     }
     cyclesByScholarship = new Map();
     for (const cycle of c.data || []) {
@@ -713,10 +761,25 @@ function fitAssessment(s, cycle, nowMs = Date.now()) {
   const result = radarCore.classifyFit
     ? radarCore.classifyFit(input)
     : { fit: false, reasons: ["profile"] };
-  return { ...result, score: match.score, readiness };
+  const structuredConflicts = match.assessment?.facts?.confirmedConflicts || 0;
+  const structuredUnknowns = match.assessment?.facts?.unknownComponents || 0;
+  if (structuredConflicts && profile.target_level !== "other") {
+    return {
+      ...result, fit: false,
+      reasons: [...new Set([...(result.reasons || []), "structured"])],
+      score: match.score, readiness, structuredConflicts, structuredUnknowns,
+      assessment: match.assessment,
+    };
+  }
+  return {
+    ...result,
+    reasons: structuredConflicts ? [...new Set([...(result.reasons || []), "structured"])] : result.reasons,
+    score: match.score, readiness, structuredConflicts, structuredUnknowns,
+    assessment: match.assessment,
+  };
 }
 function fitReasonCounts(assessments) {
-  const counts = { expired: 0, level: 0, low: 0, profile: 0 };
+  const counts = { expired: 0, level: 0, low: 0, profile: 0, structured: 0 };
   for (const item of assessments.values()) {
     for (const reason of item.reasons) if (reason in counts) counts[reason] += 1;
   }
@@ -727,6 +790,7 @@ function fitExclusionText(counts) {
   if (counts.level) parts.push(`مستوى مختلف ${counts.level}`);
   if (counts.low) parts.push(`توافق أقل من 50% ${counts.low}`);
   if (counts.expired) parts.push(`موعد منتهٍ ${counts.expired}`);
+  if (counts.structured) parts.push(`تعارض مؤكد في حقائق منظمة ${counts.structured}`);
   return parts.length ? `بره الترشيح الأولي: ${parts.join("، ")} (الأسباب قد تتداخل).` : "";
 }
 
@@ -755,6 +819,10 @@ function homeRadarFundingRank(scholarship) {
 function homeRadarSort(a, b) {
   const scoreDiff = (b.match.score ?? -1) - (a.match.score ?? -1);
   if (scoreDiff) return scoreDiff;
+  const conflictDiff = (a.fit.structuredConflicts || 0) - (b.fit.structuredConflicts || 0);
+  if (conflictDiff) return conflictDiff;
+  // Do not penalize a scholarship merely for having structured facts:
+  // unknown counts are shown, but absence of facts is not evidence of fit.
   const fundingDiff = homeRadarFundingRank(b.s) - homeRadarFundingRank(a.s);
   if (fundingDiff) return fundingDiff;
   const aDeadline = a.deadline ? a.deadline.getTime() : Infinity;
@@ -771,7 +839,7 @@ function homeRadarSelection(nowMs = Date.now()) {
     return { s, cycle, match, fit, deadline, expired: Boolean(deadline && deadline.getTime() < nowMs) };
   });
   const isOther = profile.target_level === "other";
-  const pool = items.filter((item) => !item.expired && (isOther || item.fit.fit)).sort(homeRadarSort);
+  const pool = items.filter((item) => !item.expired && !(item.fit.structuredConflicts > 0) && (isOther || item.fit.fit)).sort(homeRadarSort);
   const top = pool.slice(0, 3);
   const topIds = new Set(top.map((item) => item.s.id));
   const alternatives = items
@@ -797,7 +865,14 @@ function homeRadarUnknowns(item) {
   const funding = radarCore.fundingArabic ? radarCore.fundingArabic(item.s) : null;
   if (!item.s.funding_type) unknowns.push("نوع التمويل غير معلن في البيانات المنظمة.");
   else if (funding?.unknown?.length) unknowns.push(`تفاصيل تغطية غير معلنة: ${funding.unknown.slice(0, 3).join("، ")}.`);
-  if (!(eligibilityByScholarship.get(item.s.id) || []).length) {
+  const structuredFacts = structuredFactsFor(item.s);
+  if (structuredFacts.length) {
+    const factAssessment = item.match.assessment?.facts;
+    unknowns.push(`${factAssessment?.unknownComponents || 0} بندًا من ${structuredFacts.length} حقيقة منظمة غير محسوم لملفك أو من المصدر؛ التفاصيل والمصدر وتاريخ الفحص في صفحة المنحة.`);
+    if (factAssessment?.counts?.expected) unknowns.push(`${factAssessment.counts.expected} حقيقة متوقعة لم تُعلن نهائيًا، ولا تُستخدم كتعارض نهائي.`);
+  } else if (factsLoadState === "failed") {
+    unknowns.push("تعذر تحميل الحقائق المنظمة الآن؛ الترشيح يعتمد مؤقتًا على القواعد العامة فقط.");
+  } else if (!(eligibilityByScholarship.get(item.s.id) || []).length) {
     unknowns.push("قواعد الأهلية المنظمة غير منشورة هنا؛ حدود المعدل واللغة والعمر تحتاج تحققًا من المصدر الرسمي.");
   }
   if (!safeUrl(item.s.official_url)) unknowns.push("رابط المصدر الرسمي غير متاح في البيانات الحالية.");
@@ -867,7 +942,7 @@ function homeRadarAlternatives(items) {
   box.append(el("h3", "", "بدائل للمراجعة، مش ترشيح"),
     el("p", "", "دي أقرب بدائل رقميًا بعد اللي ظهر، لكنها لم تعدّ حد الترشيح أو ناقصها عنصر مهم. راجع سبب عدم ظهورها قبل ما تعتمد عليها."));
   const list = el("ul");
-  const reasonLabels = { level: "مستوى مختلف", low: "توافق أقل من 50%", expired: "موعد منتهٍ", profile: "ملف غير كافٍ" };
+  const reasonLabels = { level: "مستوى مختلف", low: "توافق أقل من 50%", expired: "موعد منتهٍ", profile: "ملف غير كافٍ", structured: "تعارض مؤكد في حقائق منظمة" };
   for (const item of items) {
     const li = el("li");
     const link = el("a", "", item.s.name || "منحة");
@@ -1460,7 +1535,8 @@ function renderCards() {
     const db = deadlineOf(firstCycle(b))?.getTime() || Infinity;
     if (sortMode === "compatibility") {
       const byScore = (assessments.get(b.id)?.score ?? -1) - (assessments.get(a.id)?.score ?? -1);
-      return byScore || da - db;
+      const byConflict = (assessments.get(a.id)?.structuredConflicts || 0) - (assessments.get(b.id)?.structuredConflicts || 0);
+      return byScore || byConflict || da - db;
     }
     if (sortMode === "name") return String(a.name || "").localeCompare(String(b.name || ""), "ar");
     return openness(a) === 2 ? db - da : da - db;
@@ -1548,6 +1624,16 @@ function renderScholarship(s) {
   if (deadlineDays !== null && deadlineDays >= 0 && deadlineDays <= 30) stateBadges.append(el("span", "state-badge is-near", "قريب الإغلاق"));
   if (cycle && pipelineByCycle.has(Number(cycle.id))) stateBadges.append(el("span", "state-badge is-saved", "في قائمتي"));
   if (compareIds.has(Number(s.id))) stateBadges.append(el("span", "state-badge is-selected", "مختارة للمقارنة"));
+  const structuredFacts = structuredFactsFor(s);
+  if (structuredFacts.length) {
+    const factAssessment = compatibility(s, cycle).assessment?.facts;
+    stateBadges.append(el("span", `state-badge ${factAssessment?.confirmedConflicts ? "is-conflict" : "is-structured"}`,
+      factAssessment?.confirmedConflicts
+        ? `تعارض مؤكد في ${factAssessment.confirmedConflicts} حقيقة منظمة`
+        : `${structuredFacts.length} حقيقة منظمة · ${factAssessment?.unknownComponents || 0} غير محسوم`));
+  } else if (factsLoadState === "failed") {
+    stateBadges.append(el("span", "state-badge is-unknown", "الحقائق المنظمة غير محملة الآن"));
+  }
   article.append(stateBadges);
   // Status badge + last-verified appear once, in the deadline block below,
   // beside the date they describe (not duplicated above the title).

@@ -125,14 +125,30 @@ async function load(sessionArg){
       if (localScope === reqScope) saveChecks(reqScope);
     }
   }
-  let sRes,cRes,reqRes,docRes,ruleRes;
+  let sRes,cRes,reqRes,docRes,ruleRes,factRes;
+  const fetchFacts = async () => {
+    try {
+      const result = await sb.from("public_eligibility_facts")
+        .select("id,scholarship_id,cycle_label,fact_kind,operator,value_jsonb,unit,scale,applies_to,status,source_url,source_checked_at,source_locator,notes_ar")
+        .eq("scholarship_id",id).order("fact_kind").limit(200);
+      if (result.error) throw result.error;
+      const clean = window.RADAR_PROFILE_MODEL?.sanitizeFacts
+        ? window.RADAR_PROFILE_MODEL.sanitizeFacts(result.data || [])
+        : (result.data || []);
+      return { data: clean, error: null };
+    } catch (error) {
+      console.warn("Eligibility facts unavailable; falling back to general rules.", error);
+      return { data: [], error };
+    }
+  };
   try {
-    [sRes,cRes,reqRes,docRes,ruleRes] = await Promise.all([
+    [sRes,cRes,reqRes,docRes,ruleRes,factRes] = await Promise.all([
       queryPublicScholarships((columns) => sb.from("public_scholarships").select(columns).eq("id",id).maybeSingle()),
       sb.from("public_cycles").select("id,scholarship_id,status,closes_on,closes_at_effective,last_verified").eq("scholarship_id",id).order("closes_on"),
       sb.from("public_requirements").select("tag,name,lead_days"),
       sb.from("public_scholarship_documents").select("requirement_tag").eq("scholarship_id",id),
       sb.from("public_eligibility_rules").select("scholarship_id,kind,source_url").eq("scholarship_id",id),
+      fetchFacts(),
     ]);
     if (seq !== detailLoadSeq) return; // a newer identity/load superseded this response
     const failed=[sRes,cRes,reqRes,docRes,ruleRes].find(r=>r.error);
@@ -269,33 +285,102 @@ async function load(sessionArg){
   trust.append(dl,el("p","fineprint","التوافق الأولي لا يعني أهلية رسمية؛ الجهة المانحة تحدد الأهلية والقبول."));
   const readProfilePart=(key)=>{try{const v=JSON.parse(localStorage.getItem(key)||"{}");return v&&typeof v==="object"&&!Array.isArray(v)?v:{};}catch{return{};}};
   const detailProfile={...readProfilePart(`radar-profile-local:${reqScope}`),...readProfilePart(`radar-profile-extended:${reqScope}`)};
+  const structuredFacts=factRes?.data||[];
+  const factsState=factRes?.error?"failed":"loaded";
   const assessment=window.RADAR_PROFILE_MODEL?.assessScholarship
-    ? window.RADAR_PROFILE_MODEL.assessScholarship(detailProfile,s,cycle,tags,ruleRes?.data||[])
+    ? window.RADAR_PROFILE_MODEL.assessScholarship(detailProfile,s,cycle,tags,ruleRes?.data||[],{
+        facts:structuredFacts,
+        factsState,
+      })
     : null;
   const compatibilityCard=el("section","card detail-compatibility");
   compatibilityCard.append(el("h2","","توافقك وأهليتك — منفصلان"));
   if(assessment){
-    const statusText={match:"مطابق في البنود المنظمة",conflict:"يوجد تعارض منظم",unknown:"غير محسوم من البيانات"};
+    const statusText={match:"مطابق في البنود المنظمة",conflict:"يوجد تعارض مؤكد",unknown:"غير محسوم من البيانات"};
+    const metrics=el("div","detail-compat-metrics");
+    const addMetric=(label,value,note,cls="")=>{
+      const card=el("article",`detail-compat-metric ${cls}`.trim());
+      card.append(el("span","detail-compat-metric-label",label),el("strong","",value),el("small","",note));
+      metrics.append(card);
+    };
+    addMetric("الأهلية الصريحة",statusText[assessment.eligibility.status],
+      assessment.eligibility.status==="conflict"?"تعارض مؤكد يحتاج مراجعة قبل الاعتماد على المنحة.":
+      assessment.eligibility.status==="unknown"?`${assessment.eligibility.unknownCount} بندًا غير محسوم؛ غياب الحسم ليس رفضًا.`:
+      "البنود المنظمة المتاحة مطابقة، وده مش ضمان قبول.",
+      `is-${assessment.eligibility.status}`);
+    addMetric("ملاءمة التفضيلات",
+      assessment.preference.score===null?"غير محسوبة":`${assessment.preference.score}%`,
+      assessment.preference.score===null?"أضف تفضيلاتك لحسابها من البنود المعروفة فقط.":
+      `من البنود المعروفة فقط · تغطية الحساب ${assessment.preference.coverage}%. التمويل هنا تفضيل لا أهلية.`);
+    addMetric("جاهزية المستندات",
+      assessment.readiness.score===null?"غير محسوبة":`${assessment.readiness.score}%`,
+      assessment.readiness.score===null?"حدد حالة المستندات المطلوبة في ملفك.":
+      `من المستندات المعروفة · تغطية القائمة ${assessment.readiness.coverage}%.`);
+    addMetric("الحقائق المنظمة",
+      assessment.facts.available?`${assessment.facts.total} حقيقة`:"غير متاحة",
+      assessment.facts.available?
+        `${assessment.facts.counts.confirmed} مؤكدة · ${assessment.facts.counts.expected} متوقعة · ${assessment.facts.counts.unknown} غير محسومة · ${assessment.facts.counts.conflict} متعارضة في المصدر. آخر فحص ${assessment.facts.sourceCheckedAt}.`:
+        factsState==="failed"?"تعذر تحميلها الآن؛ نعرض القواعد العامة فقط ولا نعتبر غيابها مطابقة.":
+        "لا حقائق منظمة منشورة لهذه المنحة بعد؛ راجع المصدر الرسمي.",
+      assessment.facts.available?"is-structured":"is-unknown");
+    compatibilityCard.append(metrics);
     compatibilityCard.append(el("p","detail-compat-summary",
-      `الأهلية الصريحة: ${statusText[assessment.eligibility.status]}. ملاءمة التفضيلات: ${assessment.preference.score===null?"غير محسوبة لعدم كفاية التفضيلات":`${assessment.preference.score}% من البنود المعروفة (تغطية ${assessment.preference.coverage}%)`}. جاهزية المستندات: ${assessment.readiness.score===null?"غير محسوبة لعدم تحديد الحالات":`${assessment.readiness.score}% من المعروف (تغطية ${assessment.readiness.coverage}%)`}. دي مؤشرات تنظيمية، لا احتمال قبول.`));
+      "دي مؤشرات تنظيمية منفصلة، لا نسبة أهلية ولا احتمال قبول. القيم المتوقعة لا تصنع تعارضًا نهائيًا، والمجهول يفضل مجهولًا لحد ما يتحسم من المصدر الرسمي."));
+    const allComponents=[...assessment.eligibility.components,...assessment.preference.components,...assessment.readiness.components];
     const groups=[
-      ["مطابق / جاهز",[...assessment.eligibility.components,...assessment.preference.components,...assessment.readiness.components].filter(c=>c.status==="match")],
-      ["متعارض / غير جاهز",[...assessment.eligibility.components,...assessment.preference.components,...assessment.readiness.components].filter(c=>c.status==="conflict")],
-      ["جزئي",[...assessment.eligibility.components,...assessment.preference.components,...assessment.readiness.components].filter(c=>c.status==="partial")],
-      ["مجهول / يحتاج تحقق",[...assessment.eligibility.components,...assessment.preference.components,...assessment.readiness.components].filter(c=>c.status==="unknown")],
+      ["match","مطابق / جاهز",allComponents.filter(c=>c.status==="match")],
+      ["conflict","متعارض مؤكد / غير جاهز",allComponents.filter(c=>c.status==="conflict")],
+      ["partial","جزئي / متوقع",allComponents.filter(c=>c.status==="partial")],
+      ["unknown","مجهول / يحتاج تحقق",allComponents.filter(c=>c.status==="unknown")],
     ];
+    const categoryText={eligibility:"أهلية",preference:"تفضيل",readiness:"جاهزية"};
+    const factStatusText={confirmed:"مؤكدة",expected:"متوقعة",unknown:"غير محسومة في المصدر",conflict:"متعارضة في المصدر"};
     const grid=el("div","detail-compat-grid");
-    for(const [label,items] of groups){
-      const group=el("section","detail-compat-group");
-      group.append(el("h3","",`${label} (${items.length})`));
-      const list=el("ul","");
-      if(!items.length)list.append(el("li","","لا بنود في هذه الحالة."));
-      for(const item of items.slice(0,8))list.append(el("li","",`${item.label}: ${item.reason}`));
-      if(items.length>8)list.append(el("li","",`و${items.length-8} بنود أخرى في ملفك أو المصدر الرسمي.`));
+    for(const [status,label,items] of groups){
+      const group=el("section",`detail-compat-group is-${status}${items.length>6?" is-wide":""}`);
+      const head=el("div","detail-compat-group-head");
+      head.append(el("h3","",label),el("span","detail-compat-count",String(items.length)));
+      group.append(head);
+      const list=el("div","detail-compat-items");
+      if(!items.length)list.append(el("p","detail-compat-empty","لا بنود في هذه الحالة."));
+      for(const item of items){
+        const row=el("article",`detail-compat-item is-${item.status}`);
+        const itemHead=el("div","detail-compat-item-head");
+        itemHead.append(el("strong","",item.label));
+        const chips=el("span","detail-compat-chips");
+        const category=item.category || (assessment.eligibility.components.includes(item)?"eligibility":
+          assessment.preference.components.includes(item)?"preference":"readiness");
+        chips.append(el("span","detail-compat-chip",categoryText[category]||category));
+        if(item.structured)chips.append(el("span",`detail-compat-chip is-fact-${item.factStatus}`,factStatusText[item.factStatus]||item.factStatus));
+        itemHead.append(chips);
+        row.append(itemHead,el("p","",item.reason));
+        if(item.structured){
+          const sources=Array.isArray(item.sources)&&item.sources.length?item.sources:[item];
+          for(const source of sources){
+            const sourceLine=el("p","detail-fact-source");
+            let sourceOk=false;
+            try{sourceOk=new URL(source.sourceUrl).protocol==="https:";}catch{}
+            if(sourceOk){
+              const link=el("a","",sources.length>1?`المصدر الرسمي: ${source.label}`:"المصدر الرسمي للحقيقة");
+              link.href=source.sourceUrl;link.target="_blank";link.rel="noopener noreferrer";
+              sourceLine.append(link,document.createTextNode(` · فُحصت ${source.sourceCheckedAt}`));
+            }else{
+              sourceLine.textContent=`مصدر الحقيقة غير متاح كرابط آمن · فُحصت ${source.sourceCheckedAt}`;
+            }
+            row.append(sourceLine);
+          }
+        }
+        list.append(row);
+      }
       group.append(list);grid.append(group);
     }
     compatibilityCard.append(grid);
-    if(assessment.unknowns.length)compatibilityCard.append(el("p","detail-unknowns",`غير المحسوم: ${assessment.unknowns.join("، ")}.`));
+    if(assessment.unknowns.length){
+      const unknowns=el("details","detail-unknowns");
+      unknowns.append(el("summary","",`كل غير المحسوم (${assessment.unknowns.length})`),
+        el("p","",assessment.unknowns.join("، ")+"."));
+      compatibilityCard.append(unknowns);
+    }
   }else{
     compatibilityCard.append(el("p","","أكمل ملفك لعرض بنود المطابقة والتعارض والمجهول من غير نسبة مضللة."));
   }
